@@ -132,6 +132,8 @@ class PantryViewModel(private val repository: PantryRepository) : ViewModel() {
     fun addManualShoppingItem(name: String, qty: Int) = viewModelScope.launch {
         if (name.isNotBlank()) repository.addManualShoppingItem(name, qty)
     }
+    fun setShoppingCategory(item: ShoppingItem, category: Category) =
+        viewModelScope.launch { repository.setShoppingCategory(item, category) }
     fun restockPurchased(onDone: (List<String>) -> Unit) = viewModelScope.launch {
         onDone(repository.restockPurchased())
     }

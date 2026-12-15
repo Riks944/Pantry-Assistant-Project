@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PantryItem::class, ShoppingItem::class, NearbyStore::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -33,6 +33,48 @@ abstract class PantryDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 3 adds a category to each shopping item. SQLite can't add a NOT NULL
+         * column without a default, so the table is rebuilt and the rows copied over:
+         * items from the pantry take their pantry item's category, and extra items get
+         * one guessed from their name. Nothing on the list is lost.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `shopping_items_new` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`quantityToBuy` INTEGER NOT NULL, `pantryItemId` INTEGER, " +
+                        "`purchased` INTEGER NOT NULL, `category` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`pantryItemId`) REFERENCES `pantry_items`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "INSERT INTO `shopping_items_new` (`id`, `name`, `quantityToBuy`, `pantryItemId`, `purchased`, `category`) " +
+                        "SELECT s.`id`, s.`name`, s.`quantityToBuy`, s.`pantryItemId`, s.`purchased`, " +
+                        "COALESCE((SELECT p.`category` FROM `pantry_items` p WHERE p.`id` = s.`pantryItemId`), 'OTHER') " +
+                        "FROM `shopping_items` s"
+                )
+                db.execSQL("DROP TABLE `shopping_items`")
+                db.execSQL("ALTER TABLE `shopping_items_new` RENAME TO `shopping_items`")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_shopping_items_pantryItemId` " +
+                        "ON `shopping_items` (`pantryItemId`)"
+                )
+                // Extra items have no pantry item: guess their category from the name.
+                val extras = mutableListOf<Pair<Long, String>>()
+                db.query("SELECT `id`, `name` FROM `shopping_items` WHERE `pantryItemId` IS NULL").use { c ->
+                    while (c.moveToNext()) extras += c.getLong(0) to c.getString(1)
+                }
+                extras.forEach { (id, name) ->
+                    db.execSQL(
+                        "UPDATE `shopping_items` SET `category` = ? WHERE `id` = ?",
+                        arrayOf<Any>(CategoryGuesser.guess(name).name, id),
+                    )
+                }
+            }
+        }
+
         @Volatile
         private var INSTANCE: PantryDatabase? = null
 
@@ -42,7 +84,7 @@ abstract class PantryDatabase : RoomDatabase() {
                     context.applicationContext,
                     PantryDatabase::class.java,
                     "pantry.db",
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
             }
     }
 }

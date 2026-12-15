@@ -179,6 +179,7 @@ fun PantryAppNav(
                     onTogglePurchased = viewModel::togglePurchased,
                     onRemove = viewModel::removeShoppingItem,
                     onAddManual = viewModel::addManualShoppingItem,
+                    onChangeCategory = viewModel::setShoppingCategory,
                     onRestock = viewModel::restockPurchased,
                 )
             }

@@ -7,7 +7,8 @@ import androidx.room.PrimaryKey
 
 /**
  * An entry on the shopping list. It is usually linked to a pantry item
- * ([pantryItemId]) but can also be a standalone item the user typed in.
+ * ([pantryItemId]) but can also be a standalone item the user typed in
+ * or a missing recipe ingredient.
  */
 @Entity(
     tableName = "shopping_items",
@@ -27,4 +28,6 @@ data class ShoppingItem(
     val quantityToBuy: Int = 1,
     val pantryItemId: Long? = null,
     val purchased: Boolean = false,
+    /** The aisle it belongs to. Copied from the pantry item, or guessed from the name for extra items. */
+    val category: Category = Category.OTHER,
 )
