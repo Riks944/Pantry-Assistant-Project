@@ -68,9 +68,6 @@ class PantryRepository(private val db: PantryDatabase) {
         )
     }
 
-    suspend fun setShoppingCategory(item: ShoppingItem, category: Category) =
-        shoppingDao.update(item.copy(category = category))
-
     suspend fun togglePurchased(item: ShoppingItem) =
         shoppingDao.update(item.copy(purchased = !item.purchased))
 

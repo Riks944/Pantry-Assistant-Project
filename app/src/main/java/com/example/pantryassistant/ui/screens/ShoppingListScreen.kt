@@ -1,7 +1,6 @@
 package com.example.pantryassistant.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,13 +14,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -59,7 +55,6 @@ fun ShoppingListScreen(
     onTogglePurchased: (ShoppingItem) -> Unit,
     onRemove: (ShoppingItem) -> Unit,
     onAddManual: (String, Int) -> Unit,
-    onChangeCategory: (ShoppingItem, Category) -> Unit,
     onRestock: (onDone: (List<String>) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -131,7 +126,6 @@ fun ShoppingListScreen(
                                 item = item,
                                 onToggle = { onTogglePurchased(item) },
                                 onRemove = { onRemove(item) },
-                                onChangeCategory = { onChangeCategory(item, it) },
                             )
                         }
                     }
@@ -196,9 +190,7 @@ private fun ShoppingRow(
     item: ShoppingItem,
     onToggle: () -> Unit,
     onRemove: () -> Unit,
-    onChangeCategory: (Category) -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     Card(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = item.purchased, onCheckedChange = { onToggle() })
@@ -209,31 +201,10 @@ private fun ShoppingRow(
                     textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
                 )
                 Text(
-                    "Buy ${item.quantityToBuy} · ${item.category.label}" +
-                        if (item.pantryItemId == null) " · extra item" else " · from pantry",
+                    "Buy ${item.quantityToBuy} · ${item.category.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            // Extra items' categories are guessed from the name, so they can be corrected here.
-            // Items from the pantry follow their pantry item, so this is only shown for extra items.
-            if (item.pantryItemId == null) {
-                Box {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.Category, contentDescription = "Change category of ${item.name}")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        Category.entries.forEach { category ->
-                            DropdownMenuItem(
-                                text = { Text(category.label) },
-                                onClick = {
-                                    menuOpen = false
-                                    onChangeCategory(category)
-                                },
-                            )
-                        }
-                    }
-                }
             }
             IconButton(onClick = onRemove) {
                 Icon(Icons.Default.Delete, contentDescription = "Remove ${item.name}")
