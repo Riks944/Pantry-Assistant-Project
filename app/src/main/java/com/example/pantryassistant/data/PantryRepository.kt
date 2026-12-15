@@ -52,8 +52,20 @@ class PantryRepository(private val db: PantryDatabase) {
 
     // ---- Shopping list ----
 
-    suspend fun addManualShoppingItem(name: String, quantity: Int) {
-        shoppingDao.insert(ShoppingItem(name = name.trim(), quantityToBuy = quantity.coerceAtLeast(1)))
+    /**
+     * Adds an extra item (typed on the shopping screen, or a missing recipe
+     * ingredient). Without a [category] it is guessed from the name, so
+     * "Butter" goes under Dairy and "Salt" under Spices & Condiments.
+     */
+    suspend fun addManualShoppingItem(name: String, quantity: Int, category: Category? = null) {
+        val clean = name.trim()
+        shoppingDao.insert(
+            ShoppingItem(
+                name = clean,
+                quantityToBuy = quantity.coerceAtLeast(1),
+                category = category ?: CategoryGuesser.guess(clean),
+            )
+        )
     }
 
     suspend fun togglePurchased(item: ShoppingItem) =
@@ -68,7 +80,7 @@ class PantryRepository(private val db: PantryDatabase) {
      * - Extra item typed on the shopping screen (no link) → matched to a pantry
      *   item with the same name. Upper/lower case and extra spaces are ignored,
      *   so "milk", "Milk" and " MILK " all match "Milk". If none exists,
-     *   a new pantry item is created in the "Other" category.
+     *   a new pantry item is created in the shopping item's category.
      *
      * Returns one line per entry describing what happened, e.g. "Milk: 1 → 4",
      * which the shopping screen shows in a snackbar.
@@ -92,7 +104,7 @@ class PantryRepository(private val db: PantryDatabase) {
                 val newItem = PantryItem(
                     name = entry.name.trim(),
                     quantity = entry.quantityToBuy,
-                    category = Category.OTHER,
+                    category = entry.category,
                     // Threshold 0 = only "low" when it runs out, so a freshly bought
                     // item doesn't jump straight back onto the shopping list.
                     lowStockThreshold = 0,
@@ -125,9 +137,11 @@ class PantryRepository(private val db: PantryDatabase) {
         if (item.isLowStock) {
             val needed = item.suggestedQuantityToBuy()
             if (existing == null) {
-                shoppingDao.insert(ShoppingItem(name = item.name, quantityToBuy = needed, pantryItemId = item.id))
+                shoppingDao.insert(
+                    ShoppingItem(name = item.name, quantityToBuy = needed, pantryItemId = item.id, category = item.category)
+                )
             } else if (!existing.purchased) {
-                shoppingDao.update(existing.copy(name = item.name, quantityToBuy = needed))
+                shoppingDao.update(existing.copy(name = item.name, quantityToBuy = needed, category = item.category))
             }
         } else if (existing != null && !existing.purchased) {
             shoppingDao.delete(existing)

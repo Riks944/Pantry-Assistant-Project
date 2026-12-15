@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,7 +43,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.ShoppingItem
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +62,12 @@ fun ShoppingListScreen(
     val scope = rememberCoroutineScope()
     val purchasedCount = items.count { it.purchased }
 
+    // Category filter, like the Pantry screen. Stored by name so it survives rotation.
+    var filterName by rememberSaveable { mutableStateOf<String?>(null) }
+    val categoriesOnList = items.map { it.category }.distinct().sortedBy { it.ordinal }
+    val filter = categoriesOnList.firstOrNull { it.name == filterName } // null = All
+    val visible = if (filter == null) items else items.filter { it.category == filter }
+
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text("Shopping List") }) },
@@ -65,6 +75,28 @@ fun ShoppingListScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             AddManualRow(onAddManual)
+
+            if (categoriesOnList.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        FilterChip(
+                            selected = filter == null,
+                            onClick = { filterName = null },
+                            label = { Text("All (${items.size})") },
+                        )
+                    }
+                    items(categoriesOnList) { category ->
+                        FilterChip(
+                            selected = filter == category,
+                            onClick = { filterName = if (filter == category) null else category.name },
+                            label = { Text("${category.label} (${items.count { it.category == category }})") },
+                        )
+                    }
+                }
+            }
 
             if (items.isEmpty()) {
                 Column(Modifier.weight(1f)) {
@@ -76,8 +108,26 @@ fun ShoppingListScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items, key = { it.id }) { item ->
-                        ShoppingRow(item, { onTogglePurchased(item) }, { onRemove(item) })
+                    // Grouped by category (aisle), in the same order as the Pantry filters.
+                    visible.groupBy { it.category }.toSortedMap(compareBy<Category> { it.ordinal }).forEach { (category, group) ->
+                        if (filter == null) {
+                            item(key = "header-${category.name}") {
+                                Text(
+                                    category.label,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+                        items(group, key = { it.id }) { item ->
+                            ShoppingRow(
+                                item = item,
+                                onToggle = { onTogglePurchased(item) },
+                                onRemove = { onRemove(item) },
+                            )
+                        }
                     }
                 }
             }
@@ -136,7 +186,11 @@ private fun AddManualRow(onAdd: (String, Int) -> Unit) {
 }
 
 @Composable
-private fun ShoppingRow(item: ShoppingItem, onToggle: () -> Unit, onRemove: () -> Unit) {
+private fun ShoppingRow(
+    item: ShoppingItem,
+    onToggle: () -> Unit,
+    onRemove: () -> Unit,
+) {
     Card(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = item.purchased, onCheckedChange = { onToggle() })
@@ -147,7 +201,7 @@ private fun ShoppingRow(item: ShoppingItem, onToggle: () -> Unit, onRemove: () -
                     textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
                 )
                 Text(
-                    "Buy ${item.quantityToBuy}" + if (item.pantryItemId == null) " · extra item" else " · from pantry",
+                    "Buy ${item.quantityToBuy} · ${item.category.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

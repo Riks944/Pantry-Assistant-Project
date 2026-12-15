@@ -78,6 +78,8 @@ dependencies {
     // Nearby supermarkets: Retrofit + Gson (Network Requests deck)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
+    // Recipes ("What can I cook?"): Coil loads the recipe photos from TheMealDB
+    implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
 }
