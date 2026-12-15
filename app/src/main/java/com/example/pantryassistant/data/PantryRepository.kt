@@ -21,6 +21,9 @@ class PantryRepository(private val db: PantryDatabase) {
 
     suspend fun getLowStockItems(): List<PantryItem> = pantryDao.getLowStock()
 
+    /** Names of the items still to buy (used by the location reminders). */
+    suspend fun getItemsToBuy(): List<String> = shoppingDao.getToBuy().map { it.name }
+
     suspend fun addItem(item: PantryItem) = db.withTransaction {
         val id = pantryDao.insert(item)
         syncShoppingList(item.copy(id = id))

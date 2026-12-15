@@ -1,0 +1,14 @@
+{
+  "places": [
+    {
+      "id": "ChIJ_test_spinneys",
+      "displayName": { "text": "Spinneys", "languageCode": "en" },
+      "location": { "latitude": 33.8960, "longitude": 35.4990 }
+    },
+    {
+      "id": "ChIJ_test_minimarket",
+      "displayName": { "text": "Mini Market Abou Ali", "languageCode": "en" },
+      "location": { "latitude": 33.8941, "longitude": 35.5021 }
+    }
+  ]
+}

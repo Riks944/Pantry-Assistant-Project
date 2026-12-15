@@ -1,0 +1,82 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.4 2390de5a",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-09T12:09:28Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 3009945071,
+  "lat": 33.8957622,
+  "lon": 35.5119311,
+  "tags": {
+    "addr:city": "بيروت",
+    "name": "سوق حايك",
+    "name:ar": "سوق حايك",
+    "name:en": "Hayak Market",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 5265333685,
+  "lat": 33.8921127,
+  "lon": 35.4942193,
+  "tags": {
+    "addr:city": "بيروت",
+    "name": "سبيزا",
+    "name:ar": "سبيزا",
+    "name:en": "Speza",
+    "name:fr": "Speza",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 8675495519,
+  "lat": 33.8904578,
+  "lon": 35.4943791,
+  "tags": {
+    "addr:city": "بيروت",
+    "name": "Supermarché Speza",
+    "name:en": "Speza Supermarket",
+    "name:fr": "Supermarché Speza",
+    "opening_hours": "Mo-Su 09:00-21:00",
+    "opening_hours:covid19": "closed",
+    "payment:cash": "yes",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 8887176447,
+  "lat": 33.8989985,
+  "lon": 35.5032302,
+  "tags": {
+    "addr:city": "بيروت",
+    "addr:street": "Souq Al Jami",
+    "name": "Spinneys Signature",
+    "payment:cash": "yes",
+    "payment:debit_cards": "yes",
+    "payment:maestro": "yes",
+    "payment:mastercard": "yes",
+    "shop": "supermarket"
+  }
+},
+{
+  "type": "node",
+  "id": 13887897208,
+  "lat": 33.8921631,
+  "lon": 35.4946344,
+  "tags": {
+    "addr:street": "شارع رشيد نخلة",
+    "name": "Makhazen",
+    "shop": "supermarket"
+  }
+}
+
+  ]
+}

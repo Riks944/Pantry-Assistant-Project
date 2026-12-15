@@ -41,6 +41,10 @@ interface ShoppingDao {
     @Query("SELECT * FROM shopping_items WHERE pantryItemId = :pantryItemId LIMIT 1")
     suspend fun getForPantryItem(pantryItemId: Long): ShoppingItem?
 
+    /** Everything still to buy, used by the location reminders. */
+    @Query("SELECT * FROM shopping_items WHERE purchased = 0 ORDER BY name COLLATE NOCASE")
+    suspend fun getToBuy(): List<ShoppingItem>
+
     @Query("SELECT * FROM shopping_items WHERE purchased = 1")
     suspend fun getPurchased(): List<ShoppingItem>
 

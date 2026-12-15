@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -27,7 +28,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.pantryassistant.location.Directions
 import com.example.pantryassistant.ui.screens.AddEditItemScreen
+import com.example.pantryassistant.ui.screens.LocationSettingsScreen
+import com.example.pantryassistant.ui.screens.NearbyStoresScreen
 import com.example.pantryassistant.ui.screens.PantryListScreen
 import com.example.pantryassistant.ui.screens.ShoppingListScreen
 import com.example.pantryassistant.worker.LowStockWorker
@@ -35,6 +39,8 @@ import com.example.pantryassistant.worker.LowStockWorker
 object Routes {
     const val PANTRY = "pantry"
     const val SHOPPING = "shopping"
+    const val NEARBY = "nearby"
+    const val LOCATION_SETTINGS = "location_settings"
     const val ITEM = "item/{itemId}"
     fun item(id: Long) = "item/$id"
 }
@@ -44,16 +50,19 @@ fun PantryAppNav(
     openShoppingRequest: Boolean,
     onShoppingRequestHandled: () -> Unit,
     viewModel: PantryViewModel = viewModel(factory = PantryViewModel.Factory),
+    locationViewModel: LocationViewModel = viewModel(),
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val pantryState by viewModel.pantryState.collectAsStateWithLifecycle()
     val shoppingItems by viewModel.shoppingItems.collectAsStateWithLifecycle()
     val form by viewModel.form.collectAsStateWithLifecycle()
+    val locationState by locationViewModel.state.collectAsStateWithLifecycle()
+    val nearbyStores by locationViewModel.stores.collectAsStateWithLifecycle()
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val showBottomBar = currentRoute == Routes.PANTRY || currentRoute == Routes.SHOPPING
+    val showBottomBar = currentRoute == Routes.PANTRY || currentRoute == Routes.SHOPPING || currentRoute == Routes.NEARBY
 
     // Opened from the low-stock notification: jump straight to the shopping list.
     LaunchedEffect(openShoppingRequest) {
@@ -92,6 +101,12 @@ fun PantryAppNav(
                             }
                         },
                         label = { Text("Shopping") },
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.NEARBY,
+                        onClick = { navigateTab(Routes.NEARBY) },
+                        icon = { Icon(Icons.Default.Place, contentDescription = null) },
+                        label = { Text("Nearby") },
                     )
                 }
             }
@@ -147,6 +162,34 @@ fun PantryAppNav(
                     onRemove = viewModel::removeShoppingItem,
                     onAddManual = viewModel::addManualShoppingItem,
                     onRestock = viewModel::restockPurchased,
+                )
+            }
+            composable(Routes.NEARBY) {
+                NearbyStoresScreen(
+                    stores = nearbyStores,
+                    alertsEnabled = locationState.prefs.leaveHomeEnabled || locationState.prefs.storeAlertsEnabled,
+                    isRefreshing = locationState.isRefreshingStores,
+                    message = locationState.message,
+                    onDismissMessage = locationViewModel::clearMessage,
+                    onRefresh = locationViewModel::refreshStores,
+                    onOpenSettings = { navController.navigate(Routes.LOCATION_SETTINGS) },
+                    onDirections = { store -> Directions.open(context, store.latitude, store.longitude) },
+                )
+            }
+            composable(Routes.LOCATION_SETTINGS) {
+                LocationSettingsScreen(
+                    state = locationState,
+                    onPermissionsChanged = locationViewModel::refreshPermissions,
+                    onSetHome = locationViewModel::setHomeToCurrentLocation,
+                    onRadiusChange = locationViewModel::onRadiusChange,
+                    onRadiusChangeFinished = locationViewModel::onRadiusChangeFinished,
+                    onResetRadius = locationViewModel::resetRadius,
+                    onLeaveHomeChange = locationViewModel::setLeaveHomeEnabled,
+                    onStoreAlertsChange = locationViewModel::setStoreAlertsEnabled,
+                    onTestLeftHome = locationViewModel::testLeftHome,
+                    onTestStore = locationViewModel::testStoreNearby,
+                    onDismissMessage = locationViewModel::clearMessage,
+                    onBack = { navController.popBackStack() },
                 )
             }
         }
