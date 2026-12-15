@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -33,6 +34,8 @@ import com.example.pantryassistant.ui.screens.AddEditItemScreen
 import com.example.pantryassistant.ui.screens.LocationSettingsScreen
 import com.example.pantryassistant.ui.screens.NearbyStoresScreen
 import com.example.pantryassistant.ui.screens.PantryListScreen
+import com.example.pantryassistant.ui.screens.RecipeDetailScreen
+import com.example.pantryassistant.ui.screens.RecipesScreen
 import com.example.pantryassistant.ui.screens.ShoppingListScreen
 import com.example.pantryassistant.worker.LowStockWorker
 
@@ -41,6 +44,9 @@ object Routes {
     const val SHOPPING = "shopping"
     const val NEARBY = "nearby"
     const val LOCATION_SETTINGS = "location_settings"
+    const val RECIPES = "recipes"
+    const val RECIPE = "recipe/{mealId}"
+    fun recipe(mealId: String) = "recipe/$mealId"
     const val ITEM = "item/{itemId}"
     fun item(id: Long) = "item/$id"
 }
@@ -51,6 +57,7 @@ fun PantryAppNav(
     onShoppingRequestHandled: () -> Unit,
     viewModel: PantryViewModel = viewModel(factory = PantryViewModel.Factory),
     locationViewModel: LocationViewModel = viewModel(),
+    recipesViewModel: RecipesViewModel = viewModel(factory = RecipesViewModel.Factory),
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
@@ -59,10 +66,15 @@ fun PantryAppNav(
     val form by viewModel.form.collectAsStateWithLifecycle()
     val locationState by locationViewModel.state.collectAsStateWithLifecycle()
     val nearbyStores by locationViewModel.stores.collectAsStateWithLifecycle()
+    val recipeQuery by recipesViewModel.query.collectAsStateWithLifecycle()
+    val recipeList by recipesViewModel.list.collectAsStateWithLifecycle()
+    val recipeSuggestions by recipesViewModel.suggestions.collectAsStateWithLifecycle()
+    val recipeDetail by recipesViewModel.detail.collectAsStateWithLifecycle()
+    val recipeMessage by recipesViewModel.message.collectAsStateWithLifecycle()
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
-    val showBottomBar = currentRoute == Routes.PANTRY || currentRoute == Routes.SHOPPING || currentRoute == Routes.NEARBY
+    val showBottomBar = currentRoute in setOf(Routes.PANTRY, Routes.SHOPPING, Routes.RECIPES, Routes.NEARBY)
 
     // Opened from the low-stock notification: jump straight to the shopping list.
     LaunchedEffect(openShoppingRequest) {
@@ -101,6 +113,12 @@ fun PantryAppNav(
                             }
                         },
                         label = { Text("Shopping") },
+                    )
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.RECIPES,
+                        onClick = { navigateTab(Routes.RECIPES) },
+                        icon = { Icon(Icons.Default.RestaurantMenu, contentDescription = null) },
+                        label = { Text("Recipes") },
                     )
                     NavigationBarItem(
                         selected = currentRoute == Routes.NEARBY,
@@ -162,6 +180,32 @@ fun PantryAppNav(
                     onRemove = viewModel::removeShoppingItem,
                     onAddManual = viewModel::addManualShoppingItem,
                     onRestock = viewModel::restockPurchased,
+                )
+            }
+            composable(Routes.RECIPES) {
+                RecipesScreen(
+                    query = recipeQuery,
+                    state = recipeList,
+                    suggestions = recipeSuggestions,
+                    onQueryChange = recipesViewModel::onQueryChange,
+                    onSearch = recipesViewModel::search,
+                    onRetry = recipesViewModel::retrySearch,
+                    onOpenRecipe = { id -> navController.navigate(Routes.recipe(id)) },
+                )
+            }
+            composable(
+                Routes.RECIPE,
+                arguments = listOf(navArgument("mealId") { type = NavType.StringType }),
+            ) { entry ->
+                val mealId = entry.arguments?.getString("mealId").orEmpty()
+                LaunchedEffect(mealId) { recipesViewModel.openRecipe(mealId) }
+                RecipeDetailScreen(
+                    state = recipeDetail,
+                    message = recipeMessage,
+                    onDismissMessage = recipesViewModel::clearMessage,
+                    onAddMissing = recipesViewModel::addMissingToShoppingList,
+                    onRetry = recipesViewModel::retryRecipe,
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Routes.NEARBY) {

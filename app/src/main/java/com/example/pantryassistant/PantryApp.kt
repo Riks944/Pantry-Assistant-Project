@@ -9,7 +9,9 @@ import com.example.pantryassistant.data.NominatimStoreSource
 import com.example.pantryassistant.data.OverpassStoreSource
 import com.example.pantryassistant.data.PantryDatabase
 import com.example.pantryassistant.data.PantryRepository
+import com.example.pantryassistant.data.RecipeRepository
 import com.example.pantryassistant.data.StoreRepository
+import com.example.pantryassistant.network.MealDbApi
 import com.example.pantryassistant.worker.LocationSyncWorker
 import com.example.pantryassistant.worker.LowStockWorker
 import com.example.pantryassistant.worker.NotificationHelper
@@ -28,6 +30,9 @@ class PantryApp : Application() {
     }
 
     val locationSettings: LocationSettings by lazy { LocationSettings(this) }
+
+    /** Recipes from TheMealDB, compared with the pantry ("What can I cook?"). */
+    val recipeRepository: RecipeRepository by lazy { RecipeRepository(MealDbApi.create(), repository) }
 
     /**
      * Where shop data comes from, best first. Google Places (if an API key is set in

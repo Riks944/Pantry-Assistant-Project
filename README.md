@@ -70,6 +70,25 @@ Without a key, or if Google fails, the app silently falls back to OpenStreetMap 
 
 **Testing on an emulator:** use the *Try it without walking* buttons, or move the emulator with *Extended controls ▸ Location* (set a point outside the home circle). Geofences can take 1–3 minutes to fire.
 
+## Recipes: "What can I cook?" (final-project feature)
+
+A **Recipes** tab suggests meals that use what is already in your pantry.
+
+1. Tap a pantry item under **From your pantry** (or type an ingredient). The app asks [TheMealDB](https://www.themealdb.com) for recipes that use it.
+2. Open a recipe. Every ingredient is marked ✔ **in your pantry** or ✖ **missing**, with "You have 4 of 6 ingredients" at the top.
+3. Tap **Add N missing items to shopping list**. Ingredients already on the list are skipped.
+
+| Part | File | Lesson |
+|---|---|---|
+| Retrofit service (`filter.php`, `lookup.php`) | `network/MealDbApi.kt` | Network data with Retrofit |
+| Parsing + pantry matching (unit-tested) | `data/Recipe.kt`, `RecipeParsingTest.kt` | Kotlin, data classes |
+| Repository (search, details, add missing to the list) | `data/RecipeRepository.kt` | MVVM, repository |
+| Sealed UI states: Idle / Loading / Success / Empty / Error | `ui/RecipesViewModel.kt` | ViewModel, StateFlow |
+| Screens with photos (Coil) | `ui/screens/RecipesScreen.kt`, `RecipeDetailScreen.kt` | Compose lists |
+| Fourth bottom tab + `recipe/{mealId}` route | `ui/AppNavigation.kt` | Navigation |
+
+Notes: the free test key `1` is for development and educational use. The free API filters by one ingredient at a time. Without internet the screen shows an error with a **Retry** button.
+
 ## Project structure
 ```
 app/src/main/java/com/example/pantryassistant/
