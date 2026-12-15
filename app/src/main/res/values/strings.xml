@@ -7,4 +7,11 @@
         <item quantity="one">%d pantry item is running low</item>
         <item quantity="other">%d pantry items are running low</item>
     </plurals>
+    <string name="location_channel_name">Location reminders</string>
+    <string name="location_channel_description">Shopping reminders when you leave home or pass a supermarket</string>
+    <string name="store_nearby_title">%1$s is nearby</string>
+    <plurals name="left_home_title">
+        <item quantity="one">Heading out? %d thing to buy</item>
+        <item quantity="other">Heading out? %d things to buy</item>
+    </plurals>
 </resources>

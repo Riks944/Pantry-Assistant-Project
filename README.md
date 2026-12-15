@@ -7,6 +7,7 @@ Final project for **Topic 4: Home Pantry and Shopping Assistant**: an app for ke
 2. Let Gradle sync finish. It downloads Gradle 8.9 and all dependencies.
 3. Run the app on an emulator or phone running Android 8.0 (API 26) or newer.
 4. On Android 13+, tap **Allow** when the app asks for notification permission.
+5. For the location reminders, open the **Nearby** tab → ⚙ and follow the two permission steps (the second one is "Allow all the time").
 
 ## How the brief's requirements are covered
 
@@ -28,6 +29,47 @@ Final project for **Topic 4: Home Pantry and Shopping Assistant**: an app for ke
 - Suggested amount to buy = enough to get back to 2× the threshold
 - Material 3, dark mode, dynamic color
 
+## Location reminders (feature)
+
+Two reminders based on where you are:
+
+1. **Leaving home.** Save your home with *Use my current location as home*, choose how far from home counts as "left" with the slider (100–1000 m, **150 m recommended**), and switch the reminder on. When you leave that circle you get "Heading out? 3 things to buy: Milk, Eggs, Rice". Nothing is shown when the shopping list is empty.
+2. **Supermarket nearby.** The app looks up supermarkets within 2 km (widening to 5 and 10 km, then including mini markets, if nothing is found). Data comes from **Google Places** when an API key is set (see below), otherwise from free OpenStreetMap (Nominatim, then Overpass) and gets a notification when you come within 150 m of one while your list isn't empty. Each store notifies at most once every 3 hours, and at most one store notification every 30 minutes overall. The **Nearby** tab lists the stores it found. Tapping a store, the "Take me to the nearest" button or the store notification opens walking directions in Google Maps (an implicit `Intent` with a Google Maps URL, so no Maps SDK or API key).
+
+**How it works:** both use *geofences*, circles that Android watches for us, so the app does not track location continuously.
+
+```
+Geofence crossed ─▶ GeofenceReceiver (BroadcastReceiver)
+                    └▶ LocationReminderWorker (WorkManager) ─▶ Room: shopping list ─▶ notification
+
+Daily / Refresh button / reboot ─▶ LocationSyncWorker
+                    ├▶ StoreRepository.refresh() ─▶ OverpassStoreSource (Retrofit + Gson) ─▶ Room: nearby_stores
+                    └▶ GeofenceManager.sync() ─▶ registers home + store geofences
+```
+
+| Course topic | Where it's used |
+|---|---|
+| BroadcastReceiver | `GeofenceReceiver`, `BootReceiver` (geofences are cleared on reboot) |
+| WorkManager | `LocationReminderWorker` (one-time), `LocationSyncWorker` (daily, needs network) |
+| Retrofit + Gson, OkHttp interceptor | `network/PlacesApi.kt` (POST with JSON body + headers), `network/NominatimApi.kt`, `network/OverpassApi.kt`, `network/OsmHttp.kt` |
+| Room (new table + migration 1→2) | `NearbyStore`, `NearbyStoreDao`, `PantryDatabase.MIGRATION_1_2` |
+| SharedPreferences | `LocationSettings` (home, radius, switches) |
+| ViewModel + StateFlow | `LocationViewModel` |
+| Notifications | `NotificationHelper` (separate "Location reminders" channel) |
+
+**Permissions:** `ACCESS_FINE_LOCATION` (create geofences, find home), `ACCESS_BACKGROUND_LOCATION` (geofences fire while the app is closed; Android 11+ sends the user to settings for "Allow all the time"), `INTERNET` (store lookup), `RECEIVE_BOOT_COMPLETED` (restore geofences). Location is only asked for when the user opens the Location settings, not at app start.
+
+**Ad space (designed for, not built):** `NearbyStore` has `isSponsored` and `promoText`, and stores come through the `StoreSource` interface. A future `SponsoredStoreSource` (your own server listing shops that paid) is added to the list in `PantryApp.storeRepository`. Sponsored stores are already sorted first and labelled "Sponsored" on the Nearby screen. The notification itself stays neutral, because Google Play restricts ads delivered through system notifications.
+
+**Google Places API key (recommended, much better shop data in Lebanon):**
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project, enable **Places API (New)**, and create an **API key** under *APIs & Services ▸ Credentials*. Nearby Search includes 5,000 free requests per month.
+2. Open `local.properties` in the project root (next to `settings.gradle.kts`) and add a line: `MAPS_API_KEY=your-key-here`
+3. Sync Gradle and run. `local.properties` is in `.gitignore`, so the key is never pushed to GitHub. The key reaches the code as `BuildConfig.MAPS_API_KEY`.
+
+Without a key, or if Google fails, the app silently falls back to OpenStreetMap (`FirstWorkingSource`). The refresh message says which source answered, e.g. "(data: GooglePlaces)".
+
+**Testing on an emulator:** use the *Try it without walking* buttons, or move the emulator with *Extended controls ▸ Location* (set a point outside the home circle). Geofences can take 1–3 minutes to fire.
+
 ## Project structure
 ```
 app/src/main/java/com/example/pantryassistant/
@@ -38,17 +80,34 @@ app/src/main/java/com/example/pantryassistant/
 │   ├── ShoppingItem.kt       @Entity (FK → PantryItem)
 │   ├── PantryDao.kt          PantryDao + ShoppingDao
 │   ├── Converters.kt         Category <-> String
-│   ├── PantryDatabase.kt     Room database singleton
+│   ├── PantryDatabase.kt     Room database singleton (v2: + nearby_stores)
+│   ├── NearbyStore.kt        @Entity + NearbyStoreDao: cached supermarkets
+│   ├── StoreSource.kt        Interface + OverpassStoreSource (ads plug in here later)
+│   ├── StoreRepository.kt    Merges sources, saves to Room
+│   ├── LocationSettings.kt   SharedPreferences: home, radius, switches
 │   └── PantryRepository.kt   Business logic (low stock ⇒ shopping list, restock)
 ├── ui/
 │   ├── PantryViewModel.kt    UI state + form state + actions
-│   ├── AppNavigation.kt      NavHost, bottom navigation
-│   ├── screens/              PantryListScreen, AddEditItemScreen, ShoppingListScreen
+│   ├── AppNavigation.kt      NavHost, bottom navigation (Pantry, Shopping, Nearby)
+│   ├── LocationViewModel.kt  State + actions for the location screens
+│   ├── screens/              PantryListScreen, AddEditItemScreen, ShoppingListScreen,
+│   │                         NearbyStoresScreen, LocationSettingsScreen
 │   └── theme/Theme.kt
+├── location/
+│   ├── GeofenceManager.kt    Registers home + store geofences, permission checks
+│   ├── GeofenceReceiver.kt   BroadcastReceiver Android calls when a geofence is crossed
+│   ├── BootReceiver.kt       Re-adds geofences after a reboot
+│   ├── Directions.kt         Opens walking directions in Google Maps (implicit Intent)
+│   └── LocationRules.kt      Plain-Kotlin rules (distance, cooldown, store ranking)
+├── network/                  Retrofit interfaces: Google Places, OpenStreetMap (Nominatim, Overpass) + shared OkHttp client
 └── worker/
     ├── LowStockWorker.kt     WorkManager background check
-    └── NotificationHelper.kt Channel + notification
-app/src/test/…/PantryItemTest.kt   Unit tests for the low-stock rules
+    ├── LocationReminderWorker.kt  Builds the leaving-home / store-nearby notification
+    ├── LocationSyncWorker.kt Daily store lookup + geofence registration
+    └── NotificationHelper.kt Channels + notifications
+app/src/test/…/PantryItemTest.kt     Unit tests for the low-stock rules
+app/src/test/…/LocationRulesTest.kt  Unit tests for the location rules
+app/src/test/…/StoreParsingTest.kt   Parses saved real responses from both map services
 ```
 
 ## Demo script for presentation
@@ -58,3 +117,5 @@ app/src/test/…/PantryItemTest.kt   Unit tests for the low-stock rules
 4. Tap 🔔. A notification lists the low items, and tapping it opens the shopping list.
 5. Check Milk on the shopping list, then tap **Move bought items to pantry**. Milk's quantity goes back up.
 6. Close and reopen the app. Everything is still there (Room).
+7. **Nearby** tab → ⚙: allow location, save home, drag the radius slider, switch both reminders on.
+8. Tap *Leaving home* and *Store nearby* under *Try it without walking* to show both notifications.
