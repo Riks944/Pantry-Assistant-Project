@@ -9,8 +9,8 @@ import com.example.pantryassistant.PantryApp
 import com.example.pantryassistant.data.IngredientMatcher
 import com.example.pantryassistant.data.IngredientStatus
 import com.example.pantryassistant.data.RecipeDetail
+import com.example.pantryassistant.data.RecipeMatch
 import com.example.pantryassistant.data.RecipeRepository
-import com.example.pantryassistant.data.RecipeSummary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,10 +28,13 @@ import java.io.IOException
 sealed interface RecipeListState {
     /** Nothing searched yet. */
     data object Idle : RecipeListState
-    data class Loading(val ingredient: String) : RecipeListState
-    data class Success(val ingredient: String, val recipes: List<RecipeSummary>) : RecipeListState
-    data class Empty(val ingredient: String) : RecipeListState
-    data class Error(val ingredient: String, val message: String) : RecipeListState
+    data class Loading(val ingredients: List<String>) : RecipeListState
+    data class Success(val ingredients: List<String>, val matches: List<RecipeMatch>) : RecipeListState {
+        /** Recipes that use every selected ingredient (they are listed first). */
+        val usingAll get() = matches.count { it.matched.size == ingredients.size }
+    }
+    data class Empty(val ingredients: List<String>) : RecipeListState
+    data class Error(val ingredients: List<String>, val message: String) : RecipeListState
 }
 
 /** State of one recipe's detail screen. */
@@ -39,6 +42,8 @@ sealed interface RecipeDetailState {
     data object Loading : RecipeDetailState
     data class Success(val recipe: RecipeDetail, val ingredients: List<IngredientStatus>) : RecipeDetailState {
         val missing get() = ingredients.filter { !it.inPantry }
+        /** In the pantry, but fewer than the recipe needs (e.g. 1 egg of 4). */
+        val notEnough get() = ingredients.filter { it.notEnough }
         val haveCount get() = ingredients.count { it.inPantry }
     }
     data class Error(val mealId: String, val message: String) : RecipeDetailState
@@ -48,6 +53,10 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
+
+    /** The ingredients the user picked (chips or typed), in the order they were picked. */
+    private val _selected = MutableStateFlow<List<String>>(emptyList())
+    val selected: StateFlow<List<String>> = _selected.asStateFlow()
 
     private val _list = MutableStateFlow<RecipeListState>(RecipeListState.Idle)
     val list: StateFlow<RecipeListState> = _list.asStateFlow()
@@ -86,26 +95,58 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
 
     fun onQueryChange(value: String) { _query.value = value }
 
-    /** Searches for the typed text, or for [ingredient] when a chip is tapped. */
-    fun search(ingredient: String = _query.value) {
-        val term = ingredient.trim()
-        if (term.isEmpty()) return
-        _query.value = term
+    /** Pantry chip tapped: select it, or unselect it if it was already selected. */
+    fun toggleIngredient(name: String) {
+        val current = _selected.value
+        val existing = current.firstOrNull { it.equals(name, ignoreCase = true) }
+        _selected.value = when {
+            existing != null -> current - existing
+            current.size >= MAX_INGREDIENTS -> current // the chips are disabled at the limit
+            else -> current + name.trim()
+        }
+    }
+
+    /** "+" or keyboard Done in the text field: adds the typed ingredient and clears the field. */
+    fun addTypedIngredient() {
+        val name = _query.value.trim()
+        if (name.isEmpty()) return
+        val current = _selected.value
+        if (current.size < MAX_INGREDIENTS && current.none { it.equals(name, ignoreCase = true) }) {
+            _selected.value = current + name
+        }
+        _query.value = ""
+    }
+
+    fun removeIngredient(name: String) { _selected.value = _selected.value - name }
+
+    fun clearSelection() { _selected.value = emptyList() }
+
+    /**
+     * "Find recipes": searches for every selected ingredient. Text still in the field
+     * is added first, so typing "rice" and tapping the button works too.
+     */
+    fun search() {
+        addTypedIngredient()
+        val terms = _selected.value
+        if (terms.isEmpty()) return
         searchJob?.cancel() // a new search replaces one still running
         searchJob = viewModelScope.launch {
-            _list.value = RecipeListState.Loading(term)
+            _list.value = RecipeListState.Loading(terms)
             _list.value = try {
-                val recipes = repository.searchByIngredient(term)
-                if (recipes.isEmpty()) RecipeListState.Empty(term) else RecipeListState.Success(term, recipes)
+                val matches = repository.searchByIngredients(terms)
+                if (matches.isEmpty()) RecipeListState.Empty(terms) else RecipeListState.Success(terms, matches)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                RecipeListState.Error(term, errorMessage(e))
+                RecipeListState.Error(terms, errorMessage(e))
             }
         }
     }
 
     fun retrySearch() {
-        (_list.value as? RecipeListState.Error)?.let { search(it.ingredient) }
+        (_list.value as? RecipeListState.Error)?.let {
+            _selected.value = it.ingredients
+            search()
+        }
     }
 
     fun openRecipe(mealId: String) {
@@ -143,6 +184,28 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
         }
     }
 
+    /** "Add 3" on a not-enough ingredient: puts the extra amount on the shopping list. */
+    fun addShortage(status: IngredientStatus) {
+        viewModelScope.launch {
+            val name = status.pantryItem?.name ?: status.ingredient.name
+            _message.value = if (repository.addShortageToShoppingList(status)) {
+                "Added ${status.shortBy} × $name to your shopping list."
+            } else {
+                "$name is already on your shopping list."
+            }
+        }
+    }
+
+    /** "Add all": every not-enough ingredient at once. */
+    fun addAllShortages() {
+        val state = detail.value as? RecipeDetailState.Success ?: return
+        viewModelScope.launch {
+            val added = state.notEnough.count { repository.addShortageToShoppingList(it) }
+            _message.value = if (added == 0) "Those amounts are already on your shopping list."
+            else "Added the extra amounts for $added ingredients to your shopping list."
+        }
+    }
+
     fun clearMessage() { _message.value = null }
 
     private fun errorMessage(e: Exception): String = when (e) {
@@ -152,6 +215,9 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
     }
 
     companion object {
+        /** Each ingredient is one request to the free API, so a search is kept to 5. */
+        const val MAX_INGREDIENTS = 5
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PantryApp

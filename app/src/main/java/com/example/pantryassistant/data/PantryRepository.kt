@@ -2,6 +2,7 @@ package com.example.pantryassistant.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 
 /**
@@ -66,6 +67,28 @@ class PantryRepository(private val db: PantryDatabase) {
                 category = category ?: CategoryGuesser.guess(clean),
             )
         )
+    }
+
+    /**
+     * Makes sure [name] is on the shopping list (not yet bought) with at least
+     * [quantity]. Adds it, or raises the amount of the entry already there.
+     * Returns false when the list already had enough.
+     */
+    suspend fun addOrRaiseShoppingItem(name: String, quantity: Int, category: Category): Boolean {
+        val wanted = IngredientMatcher.normalize(name)
+        val existing = shoppingItems.first()
+            .firstOrNull { !it.purchased && IngredientMatcher.normalize(it.name) == wanted }
+        return when {
+            existing == null -> {
+                addManualShoppingItem(name, quantity, category)
+                true
+            }
+            existing.quantityToBuy < quantity -> {
+                shoppingDao.update(existing.copy(quantityToBuy = quantity))
+                true
+            }
+            else -> false
+        }
     }
 
     suspend fun togglePurchased(item: ShoppingItem) =

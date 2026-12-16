@@ -1,6 +1,9 @@
 package com.example.pantryassistant.data
 
 import com.example.pantryassistant.network.MealDbApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 
 /**
@@ -27,8 +30,32 @@ class RecipeRepository(
         return api.filterByIngredient(other).toSummaries()
     }
 
+    /**
+     * Recipes for several ingredients. One request per ingredient runs at the same
+     * time (async), then [RecipeRanking.combine] merges them: recipes that use all
+     * the ingredients first. If any request fails, the whole search fails, and the
+     * ViewModel shows the Error state with Retry.
+     */
+    suspend fun searchByIngredients(ingredients: List<String>): List<RecipeMatch> = coroutineScope {
+        val perIngredient = ingredients
+            .map { ingredient -> async { ingredient to searchByIngredient(ingredient) } }
+            .awaitAll()
+        RecipeRanking.combine(perIngredient)
+    }
+
     /** The full recipe, or null if the API no longer has it. */
     suspend fun getRecipe(id: String): RecipeDetail? = api.lookup(id).toDetail()
+
+    /**
+     * Puts the extra amount still needed on the shopping list, e.g. "Eggs × 3"
+     * when the recipe needs 4 and the pantry has 1. Uses the pantry item's
+     * category. Returns false if it was already on the list with enough.
+     */
+    suspend fun addShortageToShoppingList(status: IngredientStatus): Boolean {
+        val pantryItem = status.pantryItem ?: return false
+        if (status.shortBy <= 0) return false
+        return pantryRepository.addOrRaiseShoppingItem(pantryItem.name, status.shortBy, pantryItem.category)
+    }
 
     /**
      * Puts the missing ingredients on the shopping list, skipping any that are
