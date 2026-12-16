@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.PantryItem
 import com.example.pantryassistant.data.isLowStock
@@ -76,7 +75,6 @@ fun PantryListScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                colors = pantryTopBarColors(),
                 title = { Text("My Pantry") },
                 actions = {
                     IconButton(onClick = onCheckNow) {

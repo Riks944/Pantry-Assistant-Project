@@ -23,7 +23,7 @@ An Android app (Kotlin, Jetpack Compose) that keeps track of what is in your hom
 
 | Member | GitHub | Main contributions |
 |---|---|---|
-| Ricardo Salloum | [@Riks944](https://github.com/Riks944) | App base and architecture (Room, repository, ViewModels, navigation); pantry and shopping list with automatic low-stock list; restocking bought items; low-stock reminder (WorkManager + notifications); **"What can I cook?" recipes** (Retrofit, several ingredients, "not enough" suggestions); shopping-list categories and Room migration 2→3; color theme; README and presentation |
+| Ricardo Salloum | [@Riks944](https://github.com/Riks944) | App base and architecture (Room, repository, ViewModels, navigation); pantry and shopping list with automatic low-stock list; restocking bought items; low-stock reminder (WorkManager + notifications); **"What can I cook?" recipes** (Retrofit, several ingredients, "not enough" suggestions); shopping-list categories and Room migration 2→3; README, automatic build and presentation |
 | AntoineMaxcici | [@AntoineMaxcici](https://github.com/AntoineMaxcici) | **Location-based shopping reminders**: geofences, `GeofenceReceiver` / `BootReceiver`, `LocationReminderWorker` and `LocationSyncWorker`, store search (Google Places, OpenStreetMap Nominatim and Overpass), Room migration 1→2, Nearby tab with Google Maps directions, location settings and permissions, location unit tests |
 
 The work is visible in the [commit history](https://github.com/Riks944/Pantry-Assistant-Project/commits/main) and the [pull requests](https://github.com/Riks944/Pantry-Assistant-Project/pulls?q=is%3Apr): each feature or fix was developed on its own branch and merged through a pull request (#1 to #6).
@@ -57,7 +57,7 @@ The work is visible in the [commit history](https://github.com/Riks944/Pantry-As
 | Concept | Where |
 |---|---|
 | Kotlin (data classes, sealed interfaces, extensions, coroutines) | Whole app |
-| Jetpack Compose + Material 3 (custom light/dark theme) | `ui/screens/`, `ui/theme/Theme.kt` |
+| Jetpack Compose + Material 3 (dark mode, dynamic color) | `ui/screens/`, `ui/theme/Theme.kt` |
 | Navigation Compose (bottom bar, routes with arguments) | `ui/AppNavigation.kt` (`item/{itemId}`, `recipe/{mealId}`) |
 | ViewModel / MVVM, StateFlow, `combine`, `stateIn` | `PantryViewModel`, `RecipesViewModel`, `LocationViewModel` |
 | Coroutines (`viewModelScope`, `suspend`, `async`/`awaitAll`) | Repositories and ViewModels |

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.ui.ItemFormState
 
@@ -54,7 +53,6 @@ fun AddEditItemScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                colors = pantryTopBarColors(),
                 title = { Text(if (form.isEditing) "Edit item" else "Add item") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
