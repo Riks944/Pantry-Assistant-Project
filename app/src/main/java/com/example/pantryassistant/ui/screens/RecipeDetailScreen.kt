@@ -15,9 +15,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +58,8 @@ fun RecipeDetailScreen(
     message: String?,
     onDismissMessage: () -> Unit,
     onAddMissing: () -> Unit,
+    onAddShortage: (IngredientStatus) -> Unit,
+    onAddAllShortages: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -96,14 +101,19 @@ fun RecipeDetailScreen(
                     actionLabel = "Retry",
                     onAction = onRetry,
                 )
-                is RecipeDetailState.Success -> RecipeContent(state, onAddMissing)
+                is RecipeDetailState.Success -> RecipeContent(state, onAddMissing, onAddShortage, onAddAllShortages)
             }
         }
     }
 }
 
 @Composable
-private fun RecipeContent(state: RecipeDetailState.Success, onAddMissing: () -> Unit) {
+private fun RecipeContent(
+    state: RecipeDetailState.Success,
+    onAddMissing: () -> Unit,
+    onAddShortage: (IngredientStatus) -> Unit,
+    onAddAllShortages: () -> Unit,
+) {
     val recipe = state.recipe
     val missingCount = state.missing.size
     LazyColumn(contentPadding = PaddingValues(16.dp)) {
@@ -130,7 +140,7 @@ private fun RecipeContent(state: RecipeDetailState.Success, onAddMissing: () -> 
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (missingCount == 0) MaterialTheme.colorScheme.primaryContainer
+                    containerColor = if (missingCount == 0 && state.notEnough.isEmpty()) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.secondaryContainer,
                 ),
             ) {
@@ -139,8 +149,10 @@ private fun RecipeContent(state: RecipeDetailState.Success, onAddMissing: () -> 
                         "You have ${state.haveCount} of ${state.ingredients.size} ingredients",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    if (missingCount == 0) {
+                    if (missingCount == 0 && state.notEnough.isEmpty()) {
                         Text("Everything is in your pantry. Time to cook!")
+                    } else if (missingCount == 0) {
+                        Text("Nothing is missing, but you don't have enough of everything (see below).")
                     } else {
                         Button(onClick = onAddMissing, modifier = Modifier.padding(top = 8.dp).fillMaxWidth()) {
                             Icon(Icons.Default.AddShoppingCart, contentDescription = null)
@@ -152,6 +164,11 @@ private fun RecipeContent(state: RecipeDetailState.Success, onAddMissing: () -> 
                     }
                 }
             }
+        }
+
+        // Suggestion: in the pantry, but not as many as the recipe needs.
+        if (state.notEnough.isNotEmpty()) {
+            item { NotEnoughCard(state.notEnough, onAddShortage, onAddAllShortages) }
         }
 
         item { SectionTitle("Ingredients") }
@@ -183,13 +200,56 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
+private fun NotEnoughCard(
+    shortages: List<IngredientStatus>,
+    onAddShortage: (IngredientStatus) -> Unit,
+    onAddAll: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Not enough for this recipe", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Add the rest to your shopping list?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            shortages.forEach { status ->
+                val name = status.pantryItem?.name ?: status.ingredient.name
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Recipe needs ${status.needed}, you have ${status.pantryItem?.quantity ?: 0}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    FilledTonalButton(onClick = { onAddShortage(status) }) {
+                        Text("Add ${status.shortBy}")
+                    }
+                }
+            }
+            if (shortages.size > 1) {
+                OutlinedButton(onClick = onAddAll, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                    Text("Add all ${shortages.size}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun IngredientRow(status: IngredientStatus) {
+    // Three cases: enough in the pantry, in the pantry but not enough, missing.
+    val (icon, label, tint) = when {
+        status.notEnough -> Triple(Icons.Default.Error, "Not enough", MaterialTheme.colorScheme.tertiary)
+        status.inPantry -> Triple(Icons.Default.CheckCircle, "In your pantry", MaterialTheme.colorScheme.primary)
+        else -> Triple(Icons.Default.RemoveCircleOutline, "Missing", MaterialTheme.colorScheme.error)
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            if (status.inPantry) Icons.Default.CheckCircle else Icons.Default.RemoveCircleOutline,
-            contentDescription = if (status.inPantry) "In your pantry" else "Missing",
-            tint = if (status.inPantry) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        )
+        Icon(icon, contentDescription = label, tint = tint)
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(status.ingredient.name, style = MaterialTheme.typography.bodyLarge)
             val detail = buildString {
@@ -197,6 +257,7 @@ private fun IngredientRow(status: IngredientStatus) {
                 status.pantryItem?.let {
                     if (isNotEmpty()) append(" · ")
                     append("you have ${it.quantity}")
+                    if (status.notEnough) append(" · need ${status.shortBy} more")
                 }
                 if (status.pantryItem == null) {
                     if (isNotEmpty()) append(" · ")

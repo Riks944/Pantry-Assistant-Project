@@ -47,6 +47,17 @@ class RecipeRepository(
     suspend fun getRecipe(id: String): RecipeDetail? = api.lookup(id).toDetail()
 
     /**
+     * Puts the extra amount still needed on the shopping list, e.g. "Eggs × 3"
+     * when the recipe needs 4 and the pantry has 1. Uses the pantry item's
+     * category. Returns false if it was already on the list with enough.
+     */
+    suspend fun addShortageToShoppingList(status: IngredientStatus): Boolean {
+        val pantryItem = status.pantryItem ?: return false
+        if (status.shortBy <= 0) return false
+        return pantryRepository.addOrRaiseShoppingItem(pantryItem.name, status.shortBy, pantryItem.category)
+    }
+
+    /**
      * Puts the missing ingredients on the shopping list, skipping any that are
      * already on it and not yet bought. Returns how many were added.
      */

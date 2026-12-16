@@ -42,6 +42,8 @@ sealed interface RecipeDetailState {
     data object Loading : RecipeDetailState
     data class Success(val recipe: RecipeDetail, val ingredients: List<IngredientStatus>) : RecipeDetailState {
         val missing get() = ingredients.filter { !it.inPantry }
+        /** In the pantry, but fewer than the recipe needs (e.g. 1 egg of 4). */
+        val notEnough get() = ingredients.filter { it.notEnough }
         val haveCount get() = ingredients.count { it.inPantry }
     }
     data class Error(val mealId: String, val message: String) : RecipeDetailState
@@ -179,6 +181,28 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
                 1 -> "Added 1 ingredient to your shopping list."
                 else -> "Added $added ingredients to your shopping list."
             }
+        }
+    }
+
+    /** "Add 3" on a not-enough ingredient: puts the extra amount on the shopping list. */
+    fun addShortage(status: IngredientStatus) {
+        viewModelScope.launch {
+            val name = status.pantryItem?.name ?: status.ingredient.name
+            _message.value = if (repository.addShortageToShoppingList(status)) {
+                "Added ${status.shortBy} × $name to your shopping list."
+            } else {
+                "$name is already on your shopping list."
+            }
+        }
+    }
+
+    /** "Add all": every not-enough ingredient at once. */
+    fun addAllShortages() {
+        val state = detail.value as? RecipeDetailState.Success ?: return
+        viewModelScope.launch {
+            val added = state.notEnough.count { repository.addShortageToShoppingList(it) }
+            _message.value = if (added == 0) "Those amounts are already on your shopping list."
+            else "Added the extra amounts for $added ingredients to your shopping list."
         }
     }
 

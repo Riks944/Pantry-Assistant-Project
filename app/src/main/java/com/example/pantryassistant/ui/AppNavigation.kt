@@ -211,6 +211,8 @@ fun PantryAppNav(
                     message = recipeMessage,
                     onDismissMessage = recipesViewModel::clearMessage,
                     onAddMissing = recipesViewModel::addMissingToShoppingList,
+                    onAddShortage = recipesViewModel::addShortage,
+                    onAddAllShortages = recipesViewModel::addAllShortages,
                     onRetry = recipesViewModel::retryRecipe,
                     onBack = { navController.popBackStack() },
                 )

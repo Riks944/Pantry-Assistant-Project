@@ -2,7 +2,9 @@ package com.example.pantryassistant
 
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.IngredientMatcher
+import com.example.pantryassistant.data.IngredientStatus
 import com.example.pantryassistant.data.PantryItem
+import com.example.pantryassistant.data.RecipeIngredient
 import com.example.pantryassistant.data.RecipeRanking
 import com.example.pantryassistant.data.RecipeSummary
 import com.example.pantryassistant.data.toDetail
@@ -90,5 +92,30 @@ class RecipeParsingTest {
 
     @Test fun combine_noResults_isEmpty() {
         assertTrue(RecipeRanking.combine(listOf("chicken" to emptyList())).isEmpty())
+    }
+
+    @Test fun countFrom_plainCountsOnly() {
+        assertEquals(4, IngredientMatcher.countFrom("4"))
+        assertEquals(2, IngredientMatcher.countFrom("2 large"))
+        assertEquals(1, IngredientMatcher.countFrom("1 chopped"))
+        assertEquals(1, IngredientMatcher.countFrom("1/2"))
+        assertEquals(null, IngredientMatcher.countFrom("300g"))
+        assertEquals(null, IngredientMatcher.countFrom("300ml"))
+        assertEquals(null, IngredientMatcher.countFrom("2 tsp"))
+        assertEquals(null, IngredientMatcher.countFrom("3 cloves"))
+        assertEquals(null, IngredientMatcher.countFrom("Handful"))
+        assertEquals(null, IngredientMatcher.countFrom("2 x 400g tins"))
+    }
+
+    @Test fun shortBy_eggsExample() {
+        val status = IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 1), needed = 4)
+        assertTrue(status.notEnough)
+        assertEquals(3, status.shortBy)
+    }
+
+    @Test fun shortBy_isZeroWhenEnoughOrNotCountable() {
+        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 6), needed = 4).shortBy)
+        assertEquals(0, IngredientStatus(RecipeIngredient("Milk", "300ml"), item("Milk", qty = 1), needed = null).shortBy)
+        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), null, needed = 4).shortBy)
     }
 }
