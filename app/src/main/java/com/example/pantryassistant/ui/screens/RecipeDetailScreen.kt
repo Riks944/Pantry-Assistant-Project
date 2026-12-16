@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.IngredientStatus
 import com.example.pantryassistant.ui.RecipeDetailState
 
@@ -74,6 +75,7 @@ fun RecipeDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = pantryTopBarColors(),
                 title = {
                     Text(
                         (state as? RecipeDetailState.Success)?.recipe?.name ?: "Recipe",

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.NearbyStore
 
 /**
@@ -56,6 +57,7 @@ fun NearbyStoresScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = pantryTopBarColors(),
                 title = { Text("Nearby supermarkets") },
                 actions = {
                     IconButton(onClick = onRefresh, enabled = !isRefreshing) {
