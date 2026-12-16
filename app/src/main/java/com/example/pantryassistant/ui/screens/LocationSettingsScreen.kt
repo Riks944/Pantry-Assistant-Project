@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.LocationSettings
 import com.example.pantryassistant.ui.LocationUiState
 import kotlin.math.roundToInt
@@ -75,7 +74,6 @@ fun LocationSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                colors = pantryTopBarColors(),
                 title = { Text("Location reminders") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
