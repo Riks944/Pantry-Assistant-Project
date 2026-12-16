@@ -1,6 +1,9 @@
 package com.example.pantryassistant.data
 
 import com.example.pantryassistant.network.MealDbApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 
 /**
@@ -25,6 +28,19 @@ class RecipeRepository(
         if (results.isNotEmpty()) return results
         val other = if (first.endsWith("s")) first.dropLast(1) else first + "s"
         return api.filterByIngredient(other).toSummaries()
+    }
+
+    /**
+     * Recipes for several ingredients. One request per ingredient runs at the same
+     * time (async), then [RecipeRanking.combine] merges them: recipes that use all
+     * the ingredients first. If any request fails, the whole search fails, and the
+     * ViewModel shows the Error state with Retry.
+     */
+    suspend fun searchByIngredients(ingredients: List<String>): List<RecipeMatch> = coroutineScope {
+        val perIngredient = ingredients
+            .map { ingredient -> async { ingredient to searchByIngredient(ingredient) } }
+            .awaitAll()
+        RecipeRanking.combine(perIngredient)
     }
 
     /** The full recipe, or null if the API no longer has it. */

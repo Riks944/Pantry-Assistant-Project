@@ -3,6 +3,8 @@ package com.example.pantryassistant
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.IngredientMatcher
 import com.example.pantryassistant.data.PantryItem
+import com.example.pantryassistant.data.RecipeRanking
+import com.example.pantryassistant.data.RecipeSummary
 import com.example.pantryassistant.data.toDetail
 import com.example.pantryassistant.data.toSummaries
 import com.example.pantryassistant.network.MealsResponse
@@ -60,5 +62,33 @@ class RecipeParsingTest {
 
     @Test fun apiIngredient_usesUnderscores() {
         assertEquals("chicken_breast", IngredientMatcher.toApiIngredient("  Chicken   Breast "))
+    }
+
+    private fun recipe(id: String, name: String) = RecipeSummary(id, name, null)
+
+    @Test fun combine_recipesUsingAllIngredientsComeFirst() {
+        val handi = recipe("1", "Chicken Handi")
+        val congee = recipe("2", "Chicken Congee")
+        val pilaf = recipe("3", "Rice Pilaf")
+        val results = RecipeRanking.combine(
+            listOf(
+                "chicken" to listOf(handi, congee),
+                "rice" to listOf(congee, pilaf),
+            )
+        )
+        assertEquals(listOf("Chicken Congee", "Chicken Handi", "Rice Pilaf"), results.map { it.recipe.name })
+        assertEquals(listOf("chicken", "rice"), results.first().matched)
+        assertEquals(listOf("chicken"), results[1].matched)
+    }
+
+    @Test fun combine_eachRecipeAppearsOnce() {
+        val handi = recipe("1", "Chicken Handi")
+        val results = RecipeRanking.combine(listOf("chicken" to listOf(handi), "onion" to listOf(handi)))
+        assertEquals(1, results.size)
+        assertEquals(2, results.single().matched.size)
+    }
+
+    @Test fun combine_noResults_isEmpty() {
+        assertTrue(RecipeRanking.combine(listOf("chicken" to emptyList())).isEmpty())
     }
 }

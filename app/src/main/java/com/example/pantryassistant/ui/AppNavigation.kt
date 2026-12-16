@@ -69,6 +69,7 @@ fun PantryAppNav(
     val recipeQuery by recipesViewModel.query.collectAsStateWithLifecycle()
     val recipeList by recipesViewModel.list.collectAsStateWithLifecycle()
     val recipeSuggestions by recipesViewModel.suggestions.collectAsStateWithLifecycle()
+    val recipeSelected by recipesViewModel.selected.collectAsStateWithLifecycle()
     val recipeDetail by recipesViewModel.detail.collectAsStateWithLifecycle()
     val recipeMessage by recipesViewModel.message.collectAsStateWithLifecycle()
 
@@ -187,7 +188,13 @@ fun PantryAppNav(
                     query = recipeQuery,
                     state = recipeList,
                     suggestions = recipeSuggestions,
+                    selected = recipeSelected,
+                    maxSelected = RecipesViewModel.MAX_INGREDIENTS,
                     onQueryChange = recipesViewModel::onQueryChange,
+                    onAddTyped = recipesViewModel::addTypedIngredient,
+                    onToggleIngredient = recipesViewModel::toggleIngredient,
+                    onRemoveIngredient = recipesViewModel::removeIngredient,
+                    onClearSelection = recipesViewModel::clearSelection,
                     onSearch = recipesViewModel::search,
                     onRetry = recipesViewModel::retrySearch,
                     onOpenRecipe = { id -> navController.navigate(Routes.recipe(id)) },

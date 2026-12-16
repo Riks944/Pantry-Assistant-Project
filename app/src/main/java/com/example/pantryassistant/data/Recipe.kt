@@ -127,3 +127,35 @@ object IngredientMatcher {
     fun toApiIngredient(name: String): String =
         name.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), "_")
 }
+
+// ---------- Several ingredients at once ----------
+
+/** A recipe found for one or more of the selected ingredients. */
+data class RecipeMatch(
+    val recipe: RecipeSummary,
+    /** The selected ingredients this recipe uses, in the order they were selected. */
+    val matched: List<String>,
+)
+
+object RecipeRanking {
+    /**
+     * Combines one search per ingredient into one list. The free API can only
+     * filter by one ingredient, so the app searches each one and merges here:
+     * a recipe found for 2 of the 3 ingredients appears once, with both listed.
+     * Recipes that use the most selected ingredients come first, then A–Z.
+     */
+    fun combine(perIngredient: List<Pair<String, List<RecipeSummary>>>): List<RecipeMatch> {
+        val recipes = LinkedHashMap<String, RecipeSummary>()
+        val matched = LinkedHashMap<String, MutableList<String>>()
+        for ((ingredient, results) in perIngredient) {
+            for (recipe in results) {
+                recipes.getOrPut(recipe.id) { recipe }
+                val list = matched.getOrPut(recipe.id) { mutableListOf() }
+                if (ingredient !in list) list += ingredient
+            }
+        }
+        return recipes.values
+            .map { RecipeMatch(it, matched.getValue(it.id)) }
+            .sortedWith(compareByDescending<RecipeMatch> { it.matched.size }.thenBy { it.recipe.name.lowercase() })
+    }
+}

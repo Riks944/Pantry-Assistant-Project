@@ -74,7 +74,7 @@ Without a key, or if Google fails, the app silently falls back to OpenStreetMap 
 
 A **Recipes** tab suggests meals that use what is already in your pantry.
 
-1. Tap a pantry item under **From your pantry** (or type an ingredient). The app asks [TheMealDB](https://www.themealdb.com) for recipes that use it.
+1. Pick **one or more** ingredients (up to 5): tap pantry items under **From your pantry** or type them, then tap **Find recipes**. The free API filters by one ingredient per request, so the app searches each one in parallel and merges the results from [TheMealDB](https://www.themealdb.com): recipes that use **all** the ingredients come first, then those that use some ("Uses chicken, rice · 2 of 3").
 2. Open a recipe. Every ingredient is marked ✔ **in your pantry** or ✖ **missing**, with "You have 4 of 6 ingredients" at the top.
 3. Tap **Add N missing items to shopping list**. Ingredients already on the list are skipped.
 
