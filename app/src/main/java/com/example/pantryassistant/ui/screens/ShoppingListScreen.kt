@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.ShoppingItem
 import androidx.compose.ui.text.font.FontWeight
@@ -70,7 +71,7 @@ fun ShoppingListScreen(
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("Shopping List") }) },
+        topBar = { TopAppBar(colors = pantryTopBarColors(), title = { Text("Shopping List") }) },
         snackbarHost = { SnackbarHost(snackbarHost) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {

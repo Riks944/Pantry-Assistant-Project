@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.pantryassistant.ui.theme.pantryTopBarColors
 import com.example.pantryassistant.data.RecipeMatch
 import com.example.pantryassistant.ui.RecipeListState
 
@@ -84,7 +85,7 @@ fun RecipesScreen(
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("What can I cook?") }) },
+        topBar = { TopAppBar(colors = pantryTopBarColors(), title = { Text("What can I cook?") }) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             OutlinedTextField(

@@ -1,140 +1,140 @@
-# Pantry Assistant (Android, Kotlin)
+# Pantry Assistant 🥕
 
-Final project for **Topic 4: Home Pantry and Shopping Assistant**: an app for keeping track of household items so you don't buy things you already have.
+An Android app (Kotlin, Jetpack Compose) that keeps track of what is in your home pantry, builds the shopping list for you, reminds you to shop at the right place and time, and suggests recipes from what you already have.
 
-## How to open and run
-1. Unzip the folder and open it in Android Studio with **File ▸ Open ▸ PantryAssistant**. Use Android Studio Ladybug or newer.
-2. Let Gradle sync finish. It downloads Gradle 8.9 and all dependencies.
-3. Run the app on an emulator or phone running Android 8.0 (API 26) or newer.
-4. On Android 13+, tap **Allow** when the app asks for notification permission.
-5. For the location reminders, open the **Nearby** tab → ⚙ and follow the two permission steps (the second one is "Allow all the time").
+- **Download the APK:** [Releases page](https://github.com/Riks944/Pantry-Assistant-Project/releases/latest) (`app-debug.apk`, Android 8.0+)
+- **Demo video:** on the same [Releases page](https://github.com/Riks944/Pantry-Assistant-Project/releases/latest), as a backup for the live demonstration
+- **Course topic:** Final Project, Topic 4, *Home Pantry and Shopping Assistant*
 
-## How the brief's requirements are covered
+---
 
-| Requirement | Where it is implemented |
-|---|---|
-| Create pantry items with quantity and category | `AddEditItemScreen` form (name, category dropdown, quantity, low-stock threshold) with validation in `PantryViewModel.save()` |
-| Mark an item as low stock and add it to a shopping list | ⋮ menu → *Mark as low stock*, or the switch on the form. `PantryRepository.syncShoppingList()` adds the item to the shopping list automatically. An item also counts as low stock when its quantity drops to the threshold or below. |
-| Persist pantry and shopping list locally | Room database (`PantryDatabase`, `PantryDao`, `ShoppingDao`), with a foreign key and cascade delete |
-| One reminder / background check for low stock | `LowStockWorker` (WorkManager) runs every 12 hours and posts a notification listing the low items. Tapping the notification opens the shopping list. The 🔔 button runs the check immediately for a demo. |
-| Midterm feature: add items, change quantity, see the resulting shopping list | The +/– buttons on each pantry card update Room, and the Shopping tab (with a badge count) updates right away |
+## 1. Project idea and intended users
 
-**Technical emphasis covered:** forms, lists (`LazyColumn`), ViewModel state (`StateFlow`), Room, Navigation Compose (bottom bar plus an add/edit route with an argument), notifications and WorkManager.
+**Problem.** Households forget what they already have, notice too late that something is running low, and buy things twice. Shopping lists written on paper are forgotten at home, and nobody remembers them when walking past a supermarket.
 
-**Scope boundary respected:** no barcode scanning, syncing, price comparison or online ordering.
+**Idea.** The pantry is the single source of truth. When an item runs low, it goes on the shopping list automatically. The phone reminds you of the list when you leave home or pass a supermarket. And when you wonder what to cook, the app finds recipes that use what you have and adds only the missing ingredients to the list.
 
-## Extra features
-- Filter chips for category and for low stock only
-- Shopping list: check items off as you buy them, add extra items by hand, and use **Move bought items to pantry**, which adds the bought quantity back into the pantry and clears the low-stock flag
-- Suggested amount to buy = enough to get back to 2× the threshold
-- Material 3, dark mode, dynamic color
+**Intended users.**
+- **Families and shared households:** one kitchen, several people, things bought twice.
+- **Students and roommates:** shopping on a budget, wanting to know what is really running out.
+- **Anyone who shops weekly:** wants the list ready, and a nudge at the right moment.
 
-## Location reminders (feature)
+## 2. Team members and contributions
 
-Two reminders based on where you are:
-
-1. **Leaving home.** Save your home with *Use my current location as home*, choose how far from home counts as "left" with the slider (100–1000 m, **150 m recommended**), and switch the reminder on. When you leave that circle you get "Heading out? 3 things to buy: Milk, Eggs, Rice". Nothing is shown when the shopping list is empty.
-2. **Supermarket nearby.** The app looks up supermarkets within 2 km (widening to 5 and 10 km, then including mini markets, if nothing is found). Data comes from **Google Places** when an API key is set (see below), otherwise from free OpenStreetMap (Nominatim, then Overpass) and gets a notification when you come within 150 m of one while your list isn't empty. Each store notifies at most once every 3 hours, and at most one store notification every 30 minutes overall. The **Nearby** tab lists the stores it found. Tapping a store, the "Take me to the nearest" button or the store notification opens walking directions in Google Maps (an implicit `Intent` with a Google Maps URL, so no Maps SDK or API key).
-
-**How it works:** both use *geofences*, circles that Android watches for us, so the app does not track location continuously.
-
-```
-Geofence crossed ─▶ GeofenceReceiver (BroadcastReceiver)
-                    └▶ LocationReminderWorker (WorkManager) ─▶ Room: shopping list ─▶ notification
-
-Daily / Refresh button / reboot ─▶ LocationSyncWorker
-                    ├▶ StoreRepository.refresh() ─▶ OverpassStoreSource (Retrofit + Gson) ─▶ Room: nearby_stores
-                    └▶ GeofenceManager.sync() ─▶ registers home + store geofences
-```
-
-| Course topic | Where it's used |
-|---|---|
-| BroadcastReceiver | `GeofenceReceiver`, `BootReceiver` (geofences are cleared on reboot) |
-| WorkManager | `LocationReminderWorker` (one-time), `LocationSyncWorker` (daily, needs network) |
-| Retrofit + Gson, OkHttp interceptor | `network/PlacesApi.kt` (POST with JSON body + headers), `network/NominatimApi.kt`, `network/OverpassApi.kt`, `network/OsmHttp.kt` |
-| Room (new table + migration 1→2) | `NearbyStore`, `NearbyStoreDao`, `PantryDatabase.MIGRATION_1_2` |
-| SharedPreferences | `LocationSettings` (home, radius, switches) |
-| ViewModel + StateFlow | `LocationViewModel` |
-| Notifications | `NotificationHelper` (separate "Location reminders" channel) |
-
-**Permissions:** `ACCESS_FINE_LOCATION` (create geofences, find home), `ACCESS_BACKGROUND_LOCATION` (geofences fire while the app is closed; Android 11+ sends the user to settings for "Allow all the time"), `INTERNET` (store lookup), `RECEIVE_BOOT_COMPLETED` (restore geofences). Location is only asked for when the user opens the Location settings, not at app start.
-
-**Ad space (designed for, not built):** `NearbyStore` has `isSponsored` and `promoText`, and stores come through the `StoreSource` interface. A future `SponsoredStoreSource` (your own server listing shops that paid) is added to the list in `PantryApp.storeRepository`. Sponsored stores are already sorted first and labelled "Sponsored" on the Nearby screen. The notification itself stays neutral, because Google Play restricts ads delivered through system notifications.
-
-**Google Places API key (recommended, much better shop data in Lebanon):**
-1. In [Google Cloud Console](https://console.cloud.google.com/) create a project, enable **Places API (New)**, and create an **API key** under *APIs & Services ▸ Credentials*. Nearby Search includes 5,000 free requests per month.
-2. Open `local.properties` in the project root (next to `settings.gradle.kts`) and add a line: `MAPS_API_KEY=your-key-here`
-3. Sync Gradle and run. `local.properties` is in `.gitignore`, so the key is never pushed to GitHub. The key reaches the code as `BuildConfig.MAPS_API_KEY`.
-
-Without a key, or if Google fails, the app silently falls back to OpenStreetMap (`FirstWorkingSource`). The refresh message says which source answered, e.g. "(data: GooglePlaces)".
-
-**Testing on an emulator:** use the *Try it without walking* buttons, or move the emulator with *Extended controls ▸ Location* (set a point outside the home circle). Geofences can take 1–3 minutes to fire.
-
-## Recipes: "What can I cook?" (final-project feature)
-
-A **Recipes** tab suggests meals that use what is already in your pantry.
-
-1. Pick **one or more** ingredients (up to 5): tap pantry items under **From your pantry** or type them, then tap **Find recipes**. The free API filters by one ingredient per request, so the app searches each one in parallel and merges the results from [TheMealDB](https://www.themealdb.com): recipes that use **all** the ingredients come first, then those that use some ("Uses chicken, rice · 2 of 3").
-2. Open a recipe. Every ingredient is marked ✔ **in your pantry** or ✖ **missing**, with "You have 4 of 6 ingredients" at the top.
-3. Tap **Add N missing items to shopping list**. Ingredients already on the list are skipped.
-
-| Part | File | Lesson |
+| Member | GitHub | Main contributions |
 |---|---|---|
-| Retrofit service (`filter.php`, `lookup.php`) | `network/MealDbApi.kt` | Network data with Retrofit |
-| Parsing + pantry matching (unit-tested) | `data/Recipe.kt`, `RecipeParsingTest.kt` | Kotlin, data classes |
-| Repository (search, details, add missing to the list) | `data/RecipeRepository.kt` | MVVM, repository |
-| Sealed UI states: Idle / Loading / Success / Empty / Error | `ui/RecipesViewModel.kt` | ViewModel, StateFlow |
-| Screens with photos (Coil) | `ui/screens/RecipesScreen.kt`, `RecipeDetailScreen.kt` | Compose lists |
-| Fourth bottom tab + `recipe/{mealId}` route | `ui/AppNavigation.kt` | Navigation |
+| Ricardo Salloum | [@Riks944](https://github.com/Riks944) | App base and architecture (Room, repository, ViewModels, navigation); pantry and shopping list with automatic low-stock list; restocking bought items; low-stock reminder (WorkManager + notifications); **"What can I cook?" recipes** (Retrofit, several ingredients, "not enough" suggestions); shopping-list categories and Room migration 2→3; color theme; README and presentation |
+| AntoineMaxcici | [@AntoineMaxcici](https://github.com/AntoineMaxcici) | **Location-based shopping reminders**: geofences, `GeofenceReceiver` / `BootReceiver`, `LocationReminderWorker` and `LocationSyncWorker`, store search (Google Places, OpenStreetMap Nominatim and Overpass), Room migration 1→2, Nearby tab with Google Maps directions, location settings and permissions, location unit tests |
 
-Notes: the free test key `1` is for development and educational use. The free API filters by one ingredient at a time. Without internet the screen shows an error with a **Retry** button.
+The work is visible in the [commit history](https://github.com/Riks944/Pantry-Assistant-Project/commits/main) and the [pull requests](https://github.com/Riks944/Pantry-Assistant-Project/pulls?q=is%3Apr): each feature or fix was developed on its own branch and merged through a pull request (#1 to #6).
+
+## 3. Main features implemented
+
+**Pantry**
+- Add and edit items with name, category, quantity and a "low when ≤" threshold, with form validation.
+- +/– buttons, filter chips by category or "low stock only", mark an item as low by hand, delete with confirmation.
+
+**Shopping list (built automatically)**
+- An item goes on the list when it is low, with a suggested amount (enough to reach 2× the threshold), and leaves the list when restocked.
+- Extra items can be typed in. Every item has a category (guessed from the name for extra items): filter chips and category headings.
+- Tick items while shopping, then **Move bought items to pantry**: quantities go up (matched by name for extra items) and a message shows what changed ("Milk: 1 → 4").
+
+**Reminders**
+- **Low-stock check** every 12 hours in the background (🔔 runs it now): a notification lists the low items and opens the shopping list.
+- **Leaving home:** when you leave the home circle (100–1000 m, 150 m recommended) with items to buy.
+- **Supermarket nearby:** within 150 m of a supermarket, with walking directions in Google Maps; at most once per store every 3 h and once every 30 min overall.
+- **Nearby tab:** the supermarkets found around you, with distance and directions.
+
+**"What can I cook?" recipes**
+- Pick one or more pantry items (or type ingredients, up to 5) → recipes from [TheMealDB](https://www.themealdb.com), those using **all** the ingredients first.
+- Each recipe marks every ingredient as in the pantry, **not enough** (e.g. needs 4 eggs, you have 1) or missing.
+- One tap adds the missing ingredients, or **Add 3** tops up what is not enough, to the shopping list in the right category.
+
+**End-to-end example:** Recipes screen → `RecipesViewModel` → `RecipeRepository` → Retrofit (TheMealDB) + Room (pantry) → result on screen → shopping list updated in Room → Shopping tab and badge update.
+
+## 4. Technologies and Android concepts used
+
+| Concept | Where |
+|---|---|
+| Kotlin (data classes, sealed interfaces, extensions, coroutines) | Whole app |
+| Jetpack Compose + Material 3 (custom light/dark theme) | `ui/screens/`, `ui/theme/Theme.kt` |
+| Navigation Compose (bottom bar, routes with arguments) | `ui/AppNavigation.kt` (`item/{itemId}`, `recipe/{mealId}`) |
+| ViewModel / MVVM, StateFlow, `combine`, `stateIn` | `PantryViewModel`, `RecipesViewModel`, `LocationViewModel` |
+| Coroutines (`viewModelScope`, `suspend`, `async`/`awaitAll`) | Repositories and ViewModels |
+| Room (3 tables, foreign key, unique index, migrations 1→2→3, transactions) | `data/PantryDatabase.kt`, DAOs |
+| Retrofit + Gson + OkHttp | `network/` (TheMealDB, Google Places, Nominatim, Overpass) |
+| Coil (images from URLs) | Recipe photos |
+| WorkManager (periodic + one-time, constraints, retry) | `worker/` |
+| Notifications (two channels, PendingIntents, deep link) | `worker/NotificationHelper.kt` |
+| BroadcastReceivers (geofences, boot) | `location/GeofenceReceiver.kt`, `BootReceiver.kt` |
+| Geofencing / Fused Location (Google Play services) | `location/GeofenceManager.kt` |
+| Runtime permissions (notifications, fine + background location) | `MainActivity.kt`, `LocationSettingsScreen.kt` |
+| SharedPreferences | `data/LocationSettings.kt` |
+| Implicit Intents | `location/Directions.kt` (Google Maps) |
+| Secure practice: API key outside Git | `local.properties` → `BuildConfig.MAPS_API_KEY` |
+| Unit tests (JUnit) | `app/src/test/` (5 test classes) |
+
+## 5. Setup and run instructions
+
+**Install the APK (quickest)**
+1. Download `app-debug.apk` from the [Releases page](https://github.com/Riks944/Pantry-Assistant-Project/releases/latest) on an Android phone (Android 8.0 or newer).
+2. Open it and allow "Install unknown apps" for your browser or file manager when asked.
+
+**Build from source**
+1. Clone: `git clone https://github.com/Riks944/Pantry-Assistant-Project.git`
+2. Open the folder in **Android Studio** (Ladybug or newer) and let Gradle sync (Gradle 8.9, AGP 8.7, Kotlin 2.0, with the JDK bundled in Android Studio).
+3. Choose a phone or emulator (API 26+) and press **Run ▶**.
+4. Optional, for better supermarket data: create a Google **Places API (New)** key and add `MAPS_API_KEY=your-key` to `local.properties` (never committed). Without a key the app uses OpenStreetMap.
+5. Run the unit tests: right-click `app/src/test` ▸ **Run 'Tests in…'**, or `./gradlew testDebugUnitTest`.
+
+**First use**
+- Allow notifications (Android 13+).
+- Location reminders: **Nearby** tab → ⚙ → allow location, then "Allow all the time" in the system settings → *Use my current location as home* → switch the reminders on. The *Leaving home* and *Store nearby* buttons show the notifications without walking.
+- Emulator: set a location in *Extended controls ▸ Location*. Geofences can take 1–3 minutes to fire.
+
+## 6. Known limitations and future improvements
+
+| Limitation | Future improvement |
+|---|---|
+| Recipe amounts are compared only when they are plain counts ("4 eggs"); weights and volumes ("300 ml") are not. | Store a unit with each pantry item (g, ml) and convert. |
+| Missing recipe ingredients are added with quantity 1. | Use the recipe's count when there is one; keep the measure as a note. |
+| The free recipe API filters by one ingredient per request (max 5 picked); one failed request fails the search. | Show partial results; a paid key allows multi-ingredient search. |
+| Categories of extra items are guessed from a keyword list and cannot be changed by hand. | Let the user pick or correct the category. |
+| Geofences can fire late, and some phones' battery savers delay them. | Ask to exclude the app from battery optimisation. |
+| Stores are refreshed once a day around the last known location (20 closest). | Refresh when the phone moves far from the last search. |
+| OpenStreetMap store data can be incomplete; Google Places needs a paid key. | Sponsored/partner store source (hooks `isSponsored`, `promoText` already exist). |
+| Settings use SharedPreferences. | Move to DataStore. |
+| No UI tests; the recipe JSON test samples are hand-written. | Compose UI tests and recorded API responses. |
+| One phone only; no sync between household members (out of the brief's scope). | Optional cloud sync. |
+
+---
+
+## Architecture
+
+```
+Compose screens ──▶ ViewModels (StateFlow) ──▶ Repositories ──▶ Room (pantry, shopping list, stores)
+      ▲                                              │       └─▶ Retrofit (TheMealDB, Google Places, OpenStreetMap)
+      └──────────── Flow: data changes come back up ─┘
+Background: WorkManager (low-stock check, location sync/reminders) ─▶ notifications
+Geofence crossed ─▶ GeofenceReceiver ─▶ LocationReminderWorker ─▶ notification
+```
 
 ## Project structure
 ```
 app/src/main/java/com/example/pantryassistant/
-├── PantryApp.kt              Application: creates the repository, notification channel, schedules the worker
-├── MainActivity.kt           Compose host, notification permission, deep link from the notification
-├── data/
-│   ├── PantryItem.kt         @Entity + Category enum + low-stock rules
-│   ├── ShoppingItem.kt       @Entity (FK → PantryItem)
-│   ├── PantryDao.kt          PantryDao + ShoppingDao
-│   ├── Converters.kt         Category <-> String
-│   ├── PantryDatabase.kt     Room database singleton (v2: + nearby_stores)
-│   ├── NearbyStore.kt        @Entity + NearbyStoreDao: cached supermarkets
-│   ├── StoreSource.kt        Interface + OverpassStoreSource (ads plug in here later)
-│   ├── StoreRepository.kt    Merges sources, saves to Room
-│   ├── LocationSettings.kt   SharedPreferences: home, radius, switches
-│   └── PantryRepository.kt   Business logic (low stock ⇒ shopping list, restock)
-├── ui/
-│   ├── PantryViewModel.kt    UI state + form state + actions
-│   ├── AppNavigation.kt      NavHost, bottom navigation (Pantry, Shopping, Nearby)
-│   ├── LocationViewModel.kt  State + actions for the location screens
-│   ├── screens/              PantryListScreen, AddEditItemScreen, ShoppingListScreen,
-│   │                         NearbyStoresScreen, LocationSettingsScreen
-│   └── theme/Theme.kt
-├── location/
-│   ├── GeofenceManager.kt    Registers home + store geofences, permission checks
-│   ├── GeofenceReceiver.kt   BroadcastReceiver Android calls when a geofence is crossed
-│   ├── BootReceiver.kt       Re-adds geofences after a reboot
-│   ├── Directions.kt         Opens walking directions in Google Maps (implicit Intent)
-│   └── LocationRules.kt      Plain-Kotlin rules (distance, cooldown, store ranking)
-├── network/                  Retrofit interfaces: Google Places, OpenStreetMap (Nominatim, Overpass) + shared OkHttp client
-└── worker/
-    ├── LowStockWorker.kt     WorkManager background check
-    ├── LocationReminderWorker.kt  Builds the leaving-home / store-nearby notification
-    ├── LocationSyncWorker.kt Daily store lookup + geofence registration
-    └── NotificationHelper.kt Channels + notifications
-app/src/test/…/PantryItemTest.kt     Unit tests for the low-stock rules
-app/src/test/…/LocationRulesTest.kt  Unit tests for the location rules
-app/src/test/…/StoreParsingTest.kt   Parses saved real responses from both map services
+├── PantryApp.kt / MainActivity.kt   App setup, theme, permissions, deep link from notifications
+├── data/        Room entities and DAOs, PantryDatabase (v3), repositories (Pantry, Store, Recipe),
+│                Recipe parsing + IngredientMatcher, CategoryGuesser, LocationSettings, store sources
+├── network/     Retrofit: MealDbApi, PlacesApi, NominatimApi, OverpassApi, OsmHttp
+├── location/    GeofenceManager, GeofenceReceiver, BootReceiver, Directions, LocationRules
+├── worker/      LowStockWorker, LocationSyncWorker, LocationReminderWorker, NotificationHelper
+└── ui/          AppNavigation, PantryViewModel, RecipesViewModel, LocationViewModel, theme/, screens/
+app/src/test/    PantryItemTest, RecipeParsingTest, CategoryGuesserTest, LocationRulesTest, StoreParsingTest
 ```
 
-## Demo script for presentation
-1. Add "Milk", Dairy, quantity 3, low at 1.
-2. Tap **–** twice. Milk turns *Low stock* and appears on the Shopping tab with a badge.
-3. On "Rice", choose ⋮ → *Mark as low stock*. It is added to the shopping list.
-4. Tap 🔔. A notification lists the low items, and tapping it opens the shopping list.
-5. Check Milk on the shopping list, then tap **Move bought items to pantry**. Milk's quantity goes back up.
-6. Close and reopen the app. Everything is still there (Room).
-7. **Nearby** tab → ⚙: allow location, save home, drag the radius slider, switch both reminders on.
-8. Tap *Leaving home* and *Store nearby* under *Try it without walking* to show both notifications.
+## Demo script (live demonstration)
+1. **Pantry:** add "Eggs", Dairy, quantity 3, low at 1. Tap **–** twice: Eggs turns low and appears on the Shopping tab with a badge.
+2. **Shopping:** add an extra item "Butter" (it lands under Dairy). Tick Eggs, tap **Move bought items to pantry**: "Eggs: 1 → 4".
+3. **Recipes:** select two pantry chips, **Find recipes**, open one: see in pantry / not enough / missing; tap **Add 3** and **Add missing items**.
+4. **Location:** Nearby tab → ⚙ → *Leaving home* and *Store nearby* test buttons; tap the store notification to open directions.
+5. Close and reopen the app: everything is still there (Room).
