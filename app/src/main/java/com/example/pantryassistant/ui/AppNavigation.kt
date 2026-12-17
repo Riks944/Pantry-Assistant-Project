@@ -169,6 +169,7 @@ fun PantryAppNav(
                     onQuantityChange = viewModel::onQuantityChange,
                     onThresholdChange = viewModel::onThresholdChange,
                     onCategoryChange = viewModel::onCategoryChange,
+                    onUnitChange = viewModel::onUnitChange,
                     onMarkedLowChange = viewModel::onMarkedLowChange,
                     onSave = { viewModel.save { navController.popBackStack() } },
                     onBack = { navController.popBackStack() },

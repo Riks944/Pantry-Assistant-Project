@@ -13,8 +13,6 @@ enum class Category(val label: String) {
     SNACKS("Snacks"),
     BEVERAGES("Beverages"),
     SPICES("Spices & Condiments"),
-    CLEANING("Cleaning"),
-    TOILETRIES("Toiletries"),
     OTHER("Other");
 }
 
@@ -32,6 +30,8 @@ data class PantryItem(
     val category: Category,
     val lowStockThreshold: Int = 1,
     val markedLow: Boolean = false,
+    /** What [quantity] and [lowStockThreshold] count: pieces, g, kg, ml or L. */
+    val unit: QuantityUnit = QuantityUnit.PIECES,
 )
 
 /** Kept outside the entity so Room never tries to map it to a column. */

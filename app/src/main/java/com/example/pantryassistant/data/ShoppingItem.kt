@@ -30,4 +30,6 @@ data class ShoppingItem(
     val purchased: Boolean = false,
     /** The aisle it belongs to. Copied from the pantry item, or guessed from the name for extra items. */
     val category: Category = Category.OTHER,
+    /** The unit of [quantityToBuy], the same as the pantry item's. */
+    val unit: QuantityUnit = QuantityUnit.PIECES,
 )

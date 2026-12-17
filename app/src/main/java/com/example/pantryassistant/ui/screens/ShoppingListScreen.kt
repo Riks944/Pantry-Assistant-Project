@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.pantryassistant.data.Category
+import com.example.pantryassistant.data.formatQuantity
 import com.example.pantryassistant.data.ShoppingItem
 import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
@@ -201,7 +202,7 @@ private fun ShoppingRow(
                     textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
                 )
                 Text(
-                    "Buy ${item.quantityToBuy} · ${item.category.label}",
+                    "Buy ${formatQuantity(item.quantityToBuy, item.unit)} · ${item.category.label}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

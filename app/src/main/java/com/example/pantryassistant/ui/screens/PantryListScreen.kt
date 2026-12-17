@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.PantryItem
+import com.example.pantryassistant.data.QuantityUnit
+import com.example.pantryassistant.data.formatQuantity
 import com.example.pantryassistant.data.isLowStock
 import com.example.pantryassistant.ui.PantryUiState
 
@@ -204,7 +206,7 @@ private fun PantryItemCard(
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "${item.category.label} · low at ${item.lowStockThreshold}",
+                    "${item.category.label} · low at ${formatQuantity(item.lowStockThreshold, item.unit)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -225,12 +227,16 @@ private fun PantryItemCard(
             FilledTonalIconButton(onClick = onDecrement, enabled = item.quantity > 0) {
                 Icon(Icons.Default.Remove, contentDescription = "Decrease ${item.name}")
             }
-            Text(
-                item.quantity.toString(),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 36.dp),
-            )
+            Column(Modifier.widthIn(min = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    item.quantity.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                )
+                if (item.unit != QuantityUnit.PIECES) {
+                    Text(item.unit.label, style = MaterialTheme.typography.labelSmall)
+                }
+            }
             FilledTonalIconButton(onClick = onIncrement) {
                 Icon(Icons.Default.Add, contentDescription = "Increase ${item.name}")
             }

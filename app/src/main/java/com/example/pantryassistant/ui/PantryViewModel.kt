@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pantryassistant.PantryApp
 import com.example.pantryassistant.data.Category
+import com.example.pantryassistant.data.QuantityUnit
 import com.example.pantryassistant.data.PantryItem
 import com.example.pantryassistant.data.PantryRepository
 import com.example.pantryassistant.data.ShoppingItem
@@ -36,6 +37,7 @@ data class ItemFormState(
     val threshold: String = "1",
     val category: Category = Category.OTHER,
     val markedLow: Boolean = false,
+    val unit: QuantityUnit = QuantityUnit.PIECES,
     val nameError: String? = null,
     val quantityError: String? = null,
     val thresholdError: String? = null,
@@ -87,6 +89,7 @@ class PantryViewModel(private val repository: PantryRepository) : ViewModel() {
                 threshold = item.lowStockThreshold.toString(),
                 category = item.category,
                 markedLow = item.markedLow,
+                unit = item.unit,
             )
         }
     }
@@ -95,6 +98,7 @@ class PantryViewModel(private val repository: PantryRepository) : ViewModel() {
     fun onQuantityChange(v: String) = _form.update { it.copy(quantity = v.filter(Char::isDigit), quantityError = null) }
     fun onThresholdChange(v: String) = _form.update { it.copy(threshold = v.filter(Char::isDigit), thresholdError = null) }
     fun onCategoryChange(v: Category) = _form.update { it.copy(category = v) }
+    fun onUnitChange(v: QuantityUnit) = _form.update { it.copy(unit = v) }
     fun onMarkedLowChange(v: Boolean) = _form.update { it.copy(markedLow = v) }
 
     /** Validates and saves. Calls [onSaved] only when the form is valid. */
@@ -118,6 +122,7 @@ class PantryViewModel(private val repository: PantryRepository) : ViewModel() {
             category = f.category,
             lowStockThreshold = threshold!!,
             markedLow = f.markedLow,
+            unit = f.unit,
         )
         viewModelScope.launch {
             if (f.isEditing) repository.updateItem(item) else repository.addItem(item)

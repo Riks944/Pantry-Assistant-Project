@@ -8,9 +8,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pantryassistant.PantryApp
 import com.example.pantryassistant.data.IngredientMatcher
 import com.example.pantryassistant.data.IngredientStatus
+import com.example.pantryassistant.data.QuantityUnit
 import com.example.pantryassistant.data.RecipeDetail
 import com.example.pantryassistant.data.RecipeMatch
 import com.example.pantryassistant.data.RecipeRepository
+import com.example.pantryassistant.data.formatQuantity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -189,7 +191,8 @@ class RecipesViewModel(private val repository: RecipeRepository) : ViewModel() {
         viewModelScope.launch {
             val name = status.pantryItem?.name ?: status.ingredient.name
             _message.value = if (repository.addShortageToShoppingList(status)) {
-                "Added ${status.shortBy} × $name to your shopping list."
+                val unit = status.pantryItem?.unit ?: QuantityUnit.PIECES
+                "Added ${formatQuantity(status.shortBy, unit)} of $name to your shopping list."
             } else {
                 "$name is already on your shopping list."
             }
