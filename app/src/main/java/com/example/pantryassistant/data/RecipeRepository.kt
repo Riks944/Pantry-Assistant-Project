@@ -48,13 +48,14 @@ class RecipeRepository(
 
     /**
      * Puts the extra amount still needed on the shopping list, e.g. "Eggs × 3"
-     * when the recipe needs 4 and the pantry has 1. Uses the pantry item's
-     * category. Returns false if it was already on the list with enough.
+     * when the recipe needs 4 and the pantry has 1, or "Milk 100 ml" when it
+     * needs 300 ml and the pantry has 200 ml. Uses the pantry item's category
+     * and unit. Returns false if it was already on the list with enough.
      */
     suspend fun addShortageToShoppingList(status: IngredientStatus): Boolean {
         val pantryItem = status.pantryItem ?: return false
         if (status.shortBy <= 0) return false
-        return pantryRepository.addOrRaiseShoppingItem(pantryItem.name, status.shortBy, pantryItem.category)
+        return pantryRepository.addOrRaiseShoppingItem(pantryItem.name, status.shortBy, pantryItem.category, pantryItem.unit)
     }
 
     /**

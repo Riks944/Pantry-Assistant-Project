@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.pantryassistant.data.Category
+import com.example.pantryassistant.data.QuantityUnit
 import com.example.pantryassistant.ui.ItemFormState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,6 +47,7 @@ fun AddEditItemScreen(
     onQuantityChange: (String) -> Unit,
     onThresholdChange: (String) -> Unit,
     onCategoryChange: (Category) -> Unit,
+    onUnitChange: (QuantityUnit) -> Unit,
     onMarkedLowChange: (Boolean) -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
@@ -85,11 +87,13 @@ fun AddEditItemScreen(
 
             CategoryDropdown(selected = form.category, onSelected = onCategoryChange)
 
+            UnitDropdown(selected = form.unit, onSelected = onUnitChange)
+
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = form.quantity,
                     onValueChange = onQuantityChange,
-                    label = { Text("Quantity") },
+                    label = { Text(if (form.unit == QuantityUnit.PIECES) "Quantity" else "Quantity (${form.unit.label})") },
                     isError = form.quantityError != null,
                     supportingText = form.quantityError?.let { { Text(it) } },
                     singleLine = true,
@@ -99,7 +103,7 @@ fun AddEditItemScreen(
                 OutlinedTextField(
                     value = form.threshold,
                     onValueChange = onThresholdChange,
-                    label = { Text("Low when ≤") },
+                    label = { Text(if (form.unit == QuantityUnit.PIECES) "Low when ≤" else "Low when ≤ (${form.unit.label})") },
                     isError = form.thresholdError != null,
                     supportingText = form.thresholdError?.let { { Text(it) } },
                     singleLine = true,
@@ -147,6 +151,34 @@ private fun CategoryDropdown(selected: Category, onSelected: (Category) -> Unit)
                 DropdownMenuItem(
                     text = { Text(cat.label) },
                     onClick = { onSelected(cat); expanded = false },
+                )
+            }
+        }
+    }
+}
+
+/** Pieces, g, kg, ml or L. Lets recipes compare amounts like "300 ml" with the pantry. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnitDropdown(selected: QuantityUnit, onSelected: (QuantityUnit) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = selected.longLabel,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Unit") },
+            supportingText = { Text("Use g, kg, ml or L for things you measure, like milk or flour.") },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                .fillMaxWidth(),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            QuantityUnit.entries.forEach { unit ->
+                DropdownMenuItem(
+                    text = { Text(unit.longLabel) },
+                    onClick = { onSelected(unit); expanded = false },
                 )
             }
         }

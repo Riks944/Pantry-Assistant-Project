@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.pantryassistant.data.IngredientStatus
+import com.example.pantryassistant.data.QuantityUnit
+import com.example.pantryassistant.data.formatQuantity
 import com.example.pantryassistant.ui.RecipeDetailState
 
 /**
@@ -218,16 +220,18 @@ private fun NotEnoughCard(
             )
             shortages.forEach { status ->
                 val name = status.pantryItem?.name ?: status.ingredient.name
+                val item = status.pantryItem
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Recipe needs ${status.needed}, you have ${status.pantryItem?.quantity ?: 0}",
+                            "Recipe needs ${status.needed?.label()}, you have " +
+                                (item?.let { formatQuantity(it.quantity, it.unit) } ?: "0"),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     FilledTonalButton(onClick = { onAddShortage(status) }) {
-                        Text("Add ${status.shortBy}")
+                        Text("Add ${formatQuantity(status.shortBy, item?.unit ?: QuantityUnit.PIECES)}")
                     }
                 }
             }
@@ -256,8 +260,10 @@ private fun IngredientRow(status: IngredientStatus) {
                 append(status.ingredient.measure)
                 status.pantryItem?.let {
                     if (isNotEmpty()) append(" · ")
-                    append("you have ${it.quantity}")
-                    if (status.notEnough) append(" · need ${status.shortBy} more")
+                    append("you have ${formatQuantity(it.quantity, it.unit)}")
+                    if (status.notEnough) append(" · need ${formatQuantity(status.shortBy, it.unit)} more")
+                    // e.g. 300 ml needed but milk is counted in pieces: say how to compare.
+                    if (status.amountNotComparable) append(" · set its unit to compare")
                 }
                 if (status.pantryItem == null) {
                     if (isNotEmpty()) append(" · ")

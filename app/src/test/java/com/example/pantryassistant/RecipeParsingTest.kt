@@ -1,12 +1,17 @@
 package com.example.pantryassistant
 
+import com.example.pantryassistant.data.Amount
+import com.example.pantryassistant.data.AmountKind
 import com.example.pantryassistant.data.Category
 import com.example.pantryassistant.data.IngredientMatcher
 import com.example.pantryassistant.data.IngredientStatus
 import com.example.pantryassistant.data.PantryItem
+import com.example.pantryassistant.data.QuantityUnit
 import com.example.pantryassistant.data.RecipeIngredient
 import com.example.pantryassistant.data.RecipeRanking
 import com.example.pantryassistant.data.RecipeSummary
+import com.example.pantryassistant.data.convertQuantity
+import com.example.pantryassistant.data.formatQuantity
 import com.example.pantryassistant.data.toDetail
 import com.example.pantryassistant.data.toSummaries
 import com.example.pantryassistant.network.MealsResponse
@@ -25,8 +30,8 @@ import org.junit.Test
 class RecipeParsingTest {
     private fun read(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
     private fun parse(json: String) = Gson().fromJson(json, MealsResponse::class.java)
-    private fun item(name: String, qty: Int = 2) =
-        PantryItem(name = name, quantity = qty, category = Category.OTHER)
+    private fun item(name: String, qty: Int = 2, unit: QuantityUnit = QuantityUnit.PIECES) =
+        PantryItem(name = name, quantity = qty, category = Category.OTHER, unit = unit)
 
     @Test fun filter_sample_parsesIntoSummaries() {
         val recipes = parse(read("mealdb_filter_sample.json")).toSummaries()
@@ -107,15 +112,76 @@ class RecipeParsingTest {
         assertEquals(null, IngredientMatcher.countFrom("2 x 400g tins"))
     }
 
+    @Test fun amountFrom_readsWeightsAndVolumes() {
+        assertEquals(Amount(300.0, AmountKind.VOLUME), IngredientMatcher.amountFrom("300ml"))
+        assertEquals(Amount(1000.0, AmountKind.VOLUME), IngredientMatcher.amountFrom("1 litre"))
+        assertEquals(Amount(30.0, AmountKind.VOLUME), IngredientMatcher.amountFrom("2 tbsp"))
+        assertEquals(Amount(360.0, AmountKind.VOLUME), IngredientMatcher.amountFrom("1 1/2 cups"))
+        assertEquals(Amount(250.0, AmountKind.VOLUME), IngredientMatcher.amountFrom("250ml/9fl oz"))
+        assertEquals(Amount(500.0, AmountKind.WEIGHT), IngredientMatcher.amountFrom("500g"))
+        assertEquals(Amount(1500.0, AmountKind.WEIGHT), IngredientMatcher.amountFrom("1.5 kg"))
+        assertEquals(Amount(4.0, AmountKind.COUNT), IngredientMatcher.amountFrom("4"))
+        assertNull(IngredientMatcher.amountFrom("to taste"))
+        assertNull(IngredientMatcher.amountFrom("3 cloves"))
+    }
+
     @Test fun shortBy_eggsExample() {
-        val status = IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 1), needed = 4)
+        val status = IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 1), needed = count(4))
         assertTrue(status.notEnough)
         assertEquals(3, status.shortBy)
     }
 
-    @Test fun shortBy_isZeroWhenEnoughOrNotCountable() {
-        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 6), needed = 4).shortBy)
-        assertEquals(0, IngredientStatus(RecipeIngredient("Milk", "300ml"), item("Milk", qty = 1), needed = null).shortBy)
-        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), null, needed = 4).shortBy)
+    @Test fun shortBy_isZeroWhenEnoughOrUnknown() {
+        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), item("Eggs", qty = 6), needed = count(4)).shortBy)
+        assertEquals(0, IngredientStatus(RecipeIngredient("Milk", "to taste"), item("Milk", qty = 1), needed = null).shortBy)
+        assertEquals(0, IngredientStatus(RecipeIngredient("Eggs", "4"), null, needed = count(4)).shortBy)
     }
+
+    // The professor's question: "The recipe needs 300 ml of milk and I have 8. Is that enough?"
+
+    @Test fun milk_inMillilitres_notEnough() {
+        val milk = item("Milk", qty = 200, unit = QuantityUnit.MILLILITRES)
+        val status = IngredientStatus(RecipeIngredient("Milk", "300ml"), milk, IngredientMatcher.amountFrom("300ml"))
+        assertTrue(status.notEnough)
+        assertEquals(100, status.shortBy) // 100 ml more
+    }
+
+    @Test fun milk_inLitres_isEnough() {
+        val milk = item("Milk", qty = 8, unit = QuantityUnit.LITRES)
+        val status = IngredientStatus(RecipeIngredient("Milk", "300ml"), milk, IngredientMatcher.amountFrom("300ml"))
+        assertFalse(status.notEnough)
+        assertFalse(status.amountNotComparable)
+    }
+
+    @Test fun shortBy_isRoundedUpInThePantryUnit() {
+        val milk = item("Milk", qty = 1, unit = QuantityUnit.LITRES)
+        val status = IngredientStatus(RecipeIngredient("Milk", "1.5 L"), milk, IngredientMatcher.amountFrom("1.5 L"))
+        assertEquals(1, status.shortBy) // buy 1 more litre
+        val flour = item("Flour", qty = 1, unit = QuantityUnit.KILOGRAMS)
+        val cake = IngredientStatus(RecipeIngredient("Flour", "1 lb"), flour, IngredientMatcher.amountFrom("1 lb"))
+        assertFalse(cake.notEnough) // 453.6 g < 1 kg
+    }
+
+    @Test fun milk_inPieces_cannotBeCompared() {
+        val milk = item("Milk", qty = 8) // pieces
+        val status = IngredientStatus(RecipeIngredient("Milk", "300ml"), milk, IngredientMatcher.amountFrom("300ml"))
+        assertTrue(status.amountNotComparable)
+        assertFalse(status.notEnough)
+    }
+
+    @Test fun convertQuantity_betweenUnitsOfTheSameKind() {
+        assertEquals(1, convertQuantity(500, QuantityUnit.MILLILITRES, QuantityUnit.LITRES))
+        assertEquals(2000, convertQuantity(2, QuantityUnit.KILOGRAMS, QuantityUnit.GRAMS))
+        assertEquals(3, convertQuantity(3, QuantityUnit.PIECES, QuantityUnit.LITRES))
+    }
+
+    @Test fun amountLabels() {
+        assertEquals("300 ml", Amount(300.0, AmountKind.VOLUME).label())
+        assertEquals("1.5 kg", Amount(1500.0, AmountKind.WEIGHT).label())
+        assertEquals("453.6 g", Amount(453.6, AmountKind.WEIGHT).label())
+        assertEquals("100 ml", formatQuantity(100, QuantityUnit.MILLILITRES))
+        assertEquals("3", formatQuantity(3, QuantityUnit.PIECES))
+    }
+
+    private fun count(n: Int) = Amount(n.toDouble(), AmountKind.COUNT)
 }

@@ -41,8 +41,9 @@ class PantryRepository(private val db: PantryDatabase) {
         pantryDao.delete(item)
     }
 
+    /** + and – buttons: [delta] is +1 or -1 steps of the item's unit (1 piece, 100 g, 1 L…). */
     suspend fun changeQuantity(item: PantryItem, delta: Int) {
-        val newQty = (item.quantity + delta).coerceAtLeast(0)
+        val newQty = (item.quantity + delta * item.unit.step).coerceAtLeast(0)
         // Increasing stock clears a manual "low" mark.
         val markedLow = if (delta > 0) false else item.markedLow
         updateItem(item.copy(quantity = newQty, markedLow = markedLow))
@@ -58,36 +59,48 @@ class PantryRepository(private val db: PantryDatabase) {
      * ingredient). Without a [category] it is guessed from the name, so
      * "Butter" goes under Dairy and "Salt" under Spices & Condiments.
      */
-    suspend fun addManualShoppingItem(name: String, quantity: Int, category: Category? = null) {
+    suspend fun addManualShoppingItem(
+        name: String,
+        quantity: Int,
+        category: Category? = null,
+        unit: QuantityUnit = QuantityUnit.PIECES,
+    ) {
         val clean = name.trim()
         shoppingDao.insert(
             ShoppingItem(
                 name = clean,
                 quantityToBuy = quantity.coerceAtLeast(1),
                 category = category ?: CategoryGuesser.guess(clean),
+                unit = unit,
             )
         )
     }
 
     /**
      * Makes sure [name] is on the shopping list (not yet bought) with at least
-     * [quantity]. Adds it, or raises the amount of the entry already there.
-     * Returns false when the list already had enough.
+     * [quantity] (in [unit]). Adds it, or raises the amount of the entry already
+     * there. Returns false when the list already had enough.
      */
-    suspend fun addOrRaiseShoppingItem(name: String, quantity: Int, category: Category): Boolean {
+    suspend fun addOrRaiseShoppingItem(
+        name: String,
+        quantity: Int,
+        category: Category,
+        unit: QuantityUnit = QuantityUnit.PIECES,
+    ): Boolean {
         val wanted = IngredientMatcher.normalize(name)
         val existing = shoppingItems.first()
             .firstOrNull { !it.purchased && IngredientMatcher.normalize(it.name) == wanted }
         return when {
             existing == null -> {
-                addManualShoppingItem(name, quantity, category)
+                addManualShoppingItem(name, quantity, category, unit)
                 true
             }
-            existing.quantityToBuy < quantity -> {
-                shoppingDao.update(existing.copy(quantityToBuy = quantity))
+            existing.unit.kind == unit.kind &&
+                existing.quantityToBuy * existing.unit.toBase >= quantity * unit.toBase -> false
+            else -> {
+                shoppingDao.update(existing.copy(quantityToBuy = quantity, unit = unit))
                 true
             }
-            else -> false
         }
     }
 
@@ -105,6 +118,9 @@ class PantryRepository(private val db: PantryDatabase) {
      *   so "milk", "Milk" and " MILK " all match "Milk". If none exists,
      *   a new pantry item is created in the shopping item's category.
      *
+     * The amount is converted to the pantry item's unit when both measure the
+     * same thing (500 ml bought, pantry in litres → +1 L; rounded, at least 1).
+     *
      * Returns one line per entry describing what happened, e.g. "Milk: 1 → 4",
      * which the shopping screen shows in a snackbar.
      */
@@ -116,25 +132,28 @@ class PantryRepository(private val db: PantryDatabase) {
             val pantryItem = entry.pantryItemId?.let { pantryDao.getById(it) }
                 ?: findByName(entry.name)
             if (pantryItem != null) {
+                val added = convertQuantity(entry.quantityToBuy, entry.unit, pantryItem.unit)
                 val restocked = pantryItem.copy(
-                    quantity = pantryItem.quantity + entry.quantityToBuy,
+                    quantity = pantryItem.quantity + added,
                     markedLow = false,
                 )
                 pantryDao.update(restocked)
                 syncShoppingList(restocked)
-                results += "${restocked.name}: ${pantryItem.quantity} → ${restocked.quantity}"
+                results += "${restocked.name}: ${formatQuantity(pantryItem.quantity, pantryItem.unit)} → " +
+                    formatQuantity(restocked.quantity, restocked.unit)
             } else {
                 val newItem = PantryItem(
                     name = entry.name.trim(),
                     quantity = entry.quantityToBuy,
                     category = entry.category,
+                    unit = entry.unit,
                     // Threshold 0 = only "low" when it runs out, so a freshly bought
                     // item doesn't jump straight back onto the shopping list.
                     lowStockThreshold = 0,
                 )
                 val id = pantryDao.insert(newItem)
                 syncShoppingList(newItem.copy(id = id))
-                results += "New pantry item: ${newItem.name} (${newItem.quantity})"
+                results += "New pantry item: ${newItem.name} (${formatQuantity(newItem.quantity, newItem.unit)})"
             }
         }
         results
@@ -161,10 +180,18 @@ class PantryRepository(private val db: PantryDatabase) {
             val needed = item.suggestedQuantityToBuy()
             if (existing == null) {
                 shoppingDao.insert(
-                    ShoppingItem(name = item.name, quantityToBuy = needed, pantryItemId = item.id, category = item.category)
+                    ShoppingItem(
+                        name = item.name,
+                        quantityToBuy = needed,
+                        pantryItemId = item.id,
+                        category = item.category,
+                        unit = item.unit,
+                    )
                 )
             } else if (!existing.purchased) {
-                shoppingDao.update(existing.copy(name = item.name, quantityToBuy = needed, category = item.category))
+                shoppingDao.update(
+                    existing.copy(name = item.name, quantityToBuy = needed, category = item.category, unit = item.unit)
+                )
             }
         } else if (existing != null && !existing.purchased) {
             shoppingDao.delete(existing)

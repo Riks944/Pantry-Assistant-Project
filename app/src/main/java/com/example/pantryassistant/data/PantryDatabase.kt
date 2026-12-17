@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PantryItem::class, ShoppingItem::class, NearbyStore::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -75,6 +75,20 @@ abstract class PantryDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 4 adds a unit to pantry and shopping items (existing ones are
+         * counted in pieces, as before) and removes the Cleaning and Toiletries
+         * categories: items that were in them move to Other.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `pantry_items` ADD COLUMN `unit` TEXT NOT NULL DEFAULT 'PIECES'")
+                db.execSQL("ALTER TABLE `shopping_items` ADD COLUMN `unit` TEXT NOT NULL DEFAULT 'PIECES'")
+                db.execSQL("UPDATE `pantry_items` SET `category` = 'OTHER' WHERE `category` IN ('CLEANING', 'TOILETRIES')")
+                db.execSQL("UPDATE `shopping_items` SET `category` = 'OTHER' WHERE `category` IN ('CLEANING', 'TOILETRIES')")
+            }
+        }
+
         @Volatile
         private var INSTANCE: PantryDatabase? = null
 
@@ -84,7 +98,7 @@ abstract class PantryDatabase : RoomDatabase() {
                     context.applicationContext,
                     PantryDatabase::class.java,
                     "pantry.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { INSTANCE = it }
             }
     }
 }

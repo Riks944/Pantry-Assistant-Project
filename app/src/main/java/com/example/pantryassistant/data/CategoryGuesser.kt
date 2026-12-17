@@ -63,12 +63,6 @@ object CategoryGuesser {
             "water", "juice", "coffee", "tea", "soda", "lemonade", "wine", "beer", "cider", "rum",
             "brandy", "vodka", "sake",
         ),
-        Category.CLEANING to listOf(
-            "detergent", "bleach", "dish soap", "washing up liquid", "sponge", "cleaner", "bin bag",
-        ),
-        Category.TOILETRIES to listOf(
-            "shampoo", "soap", "toothpaste", "toothbrush", "deodorant", "tissue", "toilet paper",
-        ),
     )
 
     /** Keywords split into normalized words, so "Eggs" and "egg" compare equal. */
